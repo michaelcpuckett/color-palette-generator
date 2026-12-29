@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import Color from "colorjs.io";
-import { generatePalettes, paletteCss } from "../src/palette.ts";
+import {
+  generatePalettes, harmonyOptions, paletteCss, paletteDisplayOrder,
+  previewSwatch, rotatedHue, toggleHarmony,
+} from "../src/palette.ts";
 
 const defaults = { hueAngle: 0, chromaValue: 0.15, numSwatches: 11 };
 const offsets = {
@@ -93,6 +96,70 @@ test("all 32 harmony combinations produce exactly one palette per angle", () => 
       assert.equal(Number(hue), (330 + angleOffset) % 360);
     }
   }
+});
+
+test("each harmony angle can add and remove a single palette independently", () => {
+  for (const { type, angle } of harmonyOptions) {
+    assert.ok(offsets[type].includes((angle + 360) % 360));
+    const selectedAngles = toggleHarmony({}, type, angle);
+    const palettes = generatePalettes({ ...defaults, selectedAngles });
+    assert.deepEqual(palettes.map(p => p.angleOffset), [0, (angle + 360) % 360]);
+    const off = toggleHarmony(selectedAngles, type, angle);
+    assert.deepEqual(off[type], []);
+    assert.deepEqual(selectedAngles[type], [angle]);
+  }
+});
+
+test("angle previews and CSS follow selected offsets across slider changes", () => {
+  const pair = toggleHarmony(toggleHarmony({}, "analogous", -60), "analogous", 30);
+  for (const settings of [
+    { ...defaults, hueAngle: 210 },
+    { hueAngle: 10, chromaValue: 0.3, numSwatches: 41 },
+    { hueAngle: 350, chromaValue: 0.04, numSwatches: 3 },
+  ]) {
+    const palettes = generatePalettes({ ...settings, selectedAngles: pair });
+    assert.deepEqual(palettes.map(p => p.label), ["Primary", "Analogous +30°", "Analogous −60°"]);
+    assert.deepEqual(palettes.map(p => p.cssIdentifier), [
+      "primary", "analogous-1", "analogous-negative-2",
+    ]);
+    for (const [index, offset] of [[1, 30], [2, -60]]) {
+      const hue = rotatedHue(settings.hueAngle, offset);
+      assert.equal(hue, (settings.hueAngle + 360 + offset) % 360);
+      const midpoint = palettes[index].swatches.find(s => s.level === 500);
+      assert.deepEqual(midpoint, previewSwatch(settings.chromaValue, hue));
+    }
+    const css = paletteCss(palettes);
+    assert.match(css, /--swatch--analogous-1--500:/);
+    assert.match(css, /--swatch--text-on--analogous-negative-2--500:/);
+    assert.doesNotMatch(css, /analogous-2--|analogous-negative-1--/);
+  }
+  const last = toggleHarmony(pair, "analogous", 30);
+  const none = toggleHarmony(last, "analogous", -60);
+  assert.deepEqual(generatePalettes({ ...defaults, selectedAngles: none })
+    .map(p => p.cssIdentifier), ["primary"]);
+});
+
+test("controls, previews and CSS follow signed angles with just one 180° option", () => {
+  assert.deepEqual(harmonyOptions.map(option => option.angle),
+    [-150, -120, -90, -60, -30, 30, 60, 90, 120, 150, 180]);
+  assert.equal(harmonyOptions.at(-1).type, "complementary");
+
+  const selectedAngles = harmonyOptions.reduceRight(
+    (selection, { type, angle }) => toggleHarmony(selection, type, angle), {}
+  );
+  const palettes = generatePalettes({ ...defaults, hueAngle: 210, selectedAngles })
+    .sort(paletteDisplayOrder);
+  assert.deepEqual(palettes.map(p => p.angleOffset),
+    [0, 210, 240, 270, 300, 330, 30, 60, 90, 120, 150, 180]);
+  assert.equal(palettes.at(-1).label, "Complementary 180°");
+  const css = paletteCss(palettes);
+  assert.match(css, /--swatch--complementary--500:/);
+  assert.doesNotMatch(css, /tetradic-2/);
+  assert.ok(css.indexOf("--swatch--split-2--0:") < css.indexOf("--swatch--split-1--0:"));
+
+  const withoutComplement = toggleHarmony(selectedAngles, "complementary", 180);
+  const remaining = generatePalettes({ ...defaults, selectedAngles: withoutComplement });
+  assert.ok(!remaining.some(p => p.angleOffset === 180));
 });
 
 test("text contrast is evaluated after mapping and rounding in each gamut", () => {

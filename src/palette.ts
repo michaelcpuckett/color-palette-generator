@@ -1,40 +1,99 @@
 import Color from "colorjs.io";
-import type { ColorPair, IHarmonyType, ISwatchPalette, Swatch } from "./types";
+import type {
+  ColorPair, HarmonySelection, HarmonyType, IHarmonyType, ISwatchPalette, Swatch,
+} from "./types";
 
 type PaletteOptions = {
   hueAngle: number;
   chromaValue: number;
   numSwatches: number;
   enabledHarmonyTypes?: readonly IHarmonyType[];
+  selectedAngles?: HarmonySelection;
 };
 
 type Harmony = {
   type: IHarmonyType;
   id: string;
-  label: string;
 };
 
 // One palette per offset. A shared angle can have several names in the CSS.
 const harmonies: Record<number, Harmony[]> = {
-  0: [{ type: "primary", id: "primary", label: "Primary" }],
-  30: [{ type: "analogous", id: "analogous-1", label: "Analogous 1" }],
-  60: [{ type: "analogous", id: "analogous-2", label: "Analogous 2" }],
-  90: [{ type: "tetradic", id: "tetradic-1", label: "Tetradic 1" }],
-  120: [{ type: "triadic", id: "triadic-1", label: "Triadic 1" }],
-  150: [{ type: "split", id: "split-1", label: "Split Complementary 1" }],
+  0: [{ type: "primary", id: "primary" }],
+  30: [{ type: "analogous", id: "analogous-1" }],
+  60: [{ type: "analogous", id: "analogous-2" }],
+  90: [{ type: "tetradic", id: "tetradic-1" }],
+  120: [{ type: "triadic", id: "triadic-1" }],
+  150: [{ type: "split", id: "split-1" }],
   180: [
-    { type: "complementary", id: "complementary", label: "Complementary" },
-    { type: "tetradic", id: "tetradic-2", label: "Tetradic 2" },
+    { type: "complementary", id: "complementary" },
+    { type: "tetradic", id: "tetradic-2" },
   ],
-  210: [{ type: "split", id: "split-2", label: "Split Complementary 2" }],
-  240: [{ type: "triadic", id: "triadic-2", label: "Triadic 2" }],
-  270: [{ type: "tetradic", id: "tetradic-3", label: "Tetradic 3" }],
-  300: [{ type: "analogous", id: "analogous-negative-2", label: "Analogous -2" }],
-  330: [{ type: "analogous", id: "analogous-negative-1", label: "Analogous -1" }],
+  210: [{ type: "split", id: "split-2" }],
+  240: [{ type: "triadic", id: "triadic-2" }],
+  270: [{ type: "tetradic", id: "tetradic-3" }],
+  300: [{ type: "analogous", id: "analogous-negative-2" }],
+  330: [{ type: "analogous", id: "analogous-negative-1" }],
 };
+
+// Use signed offsets for the controls so selections survive a change of base hue.
+function signedOffset(offset: number) {
+  return offset > 180 ? offset - 360 : offset;
+}
+
+export function formatOffset(angle: number) {
+  const sign = angle < 0 ? "−" : angle === 180 ? "" : "+";
+  return sign + Math.abs(angle) + "°";
+}
+
+const names: Record<HarmonyType, string> = {
+  analogous: "Analogous",
+  triadic: "Triadic",
+  split: "Split complementary",
+  tetradic: "Tetradic",
+  complementary: "Complementary",
+};
+
+// Show only the first role for each angle. Full harmony exports can still use aliases.
+export const harmonyOptions = Object.entries(harmonies)
+  .flatMap(([offset, roles]) => {
+    const { type } = roles[0];
+    if (type === "primary") return [];
+    return [{ type, label: names[type], angle: signedOffset(Number(offset)) }];
+  })
+  .sort((a, b) => a.angle - b.angle);
+
+// Keep Primary first, then follow the same signed angles as the controls.
+export function paletteDisplayOrder(a: ISwatchPalette, b: ISwatchPalette) {
+  if (!a.angleOffset || !b.angleOffset) return a.angleOffset - b.angleOffset;
+  return signedOffset(a.angleOffset) - signedOffset(b.angleOffset);
+}
+
+export function toggleHarmony(
+  selection: HarmonySelection,
+  type: HarmonyType,
+  angle: number
+): HarmonySelection {
+  const active = selection[type] ?? [];
+  return {
+    ...selection,
+    [type]: active.includes(angle)
+      ? active.filter(offset => offset !== angle)
+      : [...active, angle],
+  };
+}
 
 const white = new Color("#fff");
 const black = new Color("#000");
+const minLightness = 0.1;
+const maxLightness = 0.98;
+
+export function rotatedHue(hue: number, offset: number) {
+  return (((hue + offset) % 360) + 360) % 360;
+}
+
+export function previewSwatch(chroma: number, hue: number) {
+  return makeSwatch(500, (minLightness + maxLightness) / 2, chroma, hue);
+}
 
 function textColor(background: Color): ColorPair["text"] {
   return background.contrastWCAG21(white) > background.contrastWCAG21(black)
@@ -90,6 +149,7 @@ export function generatePalettes({
   chromaValue,
   numSwatches,
   enabledHarmonyTypes = [],
+  selectedAngles = {},
 }: PaletteOptions): ISwatchPalette[] {
   if (!Number.isInteger(numSwatches) || numSwatches < 2 || numSwatches > 1001) {
     throw new RangeError("The 0–1000 scale needs between 2 and 1001 swatches.");
@@ -101,29 +161,31 @@ export function generatePalettes({
     throw new RangeError("Chroma must be finite and nonnegative.");
   }
 
-  const minLightness = 0.1;
-  const maxLightness = 0.98;
   const intervals = numSwatches - 1;
   const step = (maxLightness - minLightness) / intervals;
   const palettes: ISwatchPalette[] = [];
 
   for (const [offset, roles] of Object.entries(harmonies)) {
+    const angleOffset = Number(offset);
+    // An explicit subset overrides whole-group selection for this role only.
     const active = roles.filter(
-      ({ type }) => type === "primary" || enabledHarmonyTypes.includes(type)
+      ({ type }) => type === "primary" ||
+        (selectedAngles[type]?.includes(signedOffset(angleOffset)) ??
+          enabledHarmonyTypes.includes(type))
     );
     if (!active.length) continue;
 
-    const angleOffset = Number(offset);
-    const hue = (((hueAngle + angleOffset) % 360) + 360) % 360;
+    const hue = rotatedHue(hueAngle, angleOffset);
     const swatches = Array.from({ length: numSwatches }, (_, i) => {
       const level = Math.round((i * 1000) / intervals);
       const lightness = minLightness + (intervals - i) * step;
       return makeSwatch(level, lightness, chromaValue, hue);
     });
 
+    const label = active.map(({ type }) => type === "primary" ? "Primary" : names[type]).join(" / ");
     palettes.push({
       angleOffset,
-      label: active.map(({ label }) => label).join(" / "),
+      label: angleOffset ? label + " " + formatOffset(signedOffset(angleOffset)) : label,
       cssIdentifier: active[0].id,
       aliases: active.slice(1).map(({ id }) => id),
       swatches,

@@ -1,23 +1,17 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
-import type { IHarmonyType } from "@/types";
+import { formatOffset, harmonyOptions, previewSwatch, rotatedHue, toggleHarmony } from "@/palette";
+import type { HarmonySelection, HarmonyType } from "@/types";
+import { Icon } from "./Controls";
 import styles from "./ColorPickerForm.module.css";
 
 type Options = {
   hueAngle: number;
   chromaValue: number;
   numSwatches: number;
-  enabledHarmonyTypes: IHarmonyType[];
+  selectedAngles: HarmonySelection;
 };
-
-const harmonies: { type: IHarmonyType; label: string; angles: number[] }[] = [
-  { type: "complementary", label: "Complementary", angles: [180] },
-  { type: "analogous", label: "Analogous", angles: [30, 60, -30, -60] },
-  { type: "triadic", label: "Triadic", angles: [120, 240] },
-  { type: "split", label: "Split complementary", angles: [150, 210] },
-  { type: "tetradic", label: "Tetradic", angles: [90, 180, 270] },
-];
 
 function Slider({ name, label, value, min, max, step = 1, track, onChange }: {
   name: string;
@@ -73,14 +67,11 @@ export function ColorPickerForm({ options, onChange }: {
   options: Options;
   onChange: (options: Options) => void;
 }) {
-  const { hueAngle, chromaValue, numSwatches, enabledHarmonyTypes } = options;
+  const { hueAngle, chromaValue, numSwatches, selectedAngles } = options;
   const percent = ((numSwatches - 3) / 38) * 100;
 
-  function toggle(type: IHarmonyType) {
-    const next = enabledHarmonyTypes.includes(type)
-      ? enabledHarmonyTypes.filter(other => other !== type)
-      : [...enabledHarmonyTypes, type];
-    onChange({ ...options, enabledHarmonyTypes: next });
+  function toggle(type: HarmonyType, angle: number) {
+    onChange({ ...options, selectedAngles: toggleHarmony(selectedAngles, type, angle) });
   }
 
   return (
@@ -98,21 +89,30 @@ export function ColorPickerForm({ options, onChange }: {
       </div>
       <div className={styles.harmonies} role="group" aria-labelledby="harmonies">
         <h2 id="harmonies">Harmonies</h2>
-        {harmonies.map(({type, label, angles}) => (
-          <button key={type} type="button" onClick={() => toggle(type)}
-            aria-pressed={enabledHarmonyTypes.includes(type)}
-            title={label + " · " + angles.map(angle => angle + "°").join(", ")}>
-            <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="8.25" stroke="currentColor"
-                strokeWidth="1.3" fill="none" opacity=".5" />
-              {[0, ...angles].map(angle => (
-                <circle key={angle} cx="12" cy="3.75" r={angle ? 2.1 : 2.55}
-                  fill="currentColor" transform={`rotate(${angle} 12 12)`} />
-              ))}
-            </svg>
-            {label}
-          </button>
-        ))}
+        <div className={styles.angles}>
+          {harmonyOptions.map(({ type, label, angle }) => {
+            const hue = rotatedHue(hueAngle, angle);
+            const offset = formatOffset(angle);
+            const { srgb, p3 } = previewSwatch(chromaValue, hue);
+            const checked = selectedAngles[type]?.includes(angle) ?? false;
+            return (
+              <button key={type + angle} type="button" aria-pressed={checked}
+                aria-label={`${label} ${offset}, hue ${hue}°`}
+                onClick={() => toggle(type, angle)}>
+                <span className={styles.dot} aria-hidden="true" style={{
+                  "--preview": srgb.background,
+                  "--preview-text": srgb.text,
+                  "--preview-p3": p3.background,
+                  "--preview-text-p3": p3.text,
+                } as CSSProperties}>
+                  {checked && <Icon name="check" size={17} />}
+                </span>
+                <span>{label}</span>
+                <span className={styles.result}>{offset} → {hue}°</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
     </section>
   );

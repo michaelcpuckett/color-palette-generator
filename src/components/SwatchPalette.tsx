@@ -52,7 +52,7 @@ export function SwatchPalette({ swatchPalette, hue }: {
   return (
     <section className={`card ${styles.palette}`} aria-label={label + " palette"}>
       <div className={styles.header}>
-        <h2>{label} <span>{hue}°</span></h2>
+        <h2>{label} <span>{swatchPalette.angleOffset ? "→ " : ""}{hue}°</span></h2>
         <button className={styles.letters} type="button" aria-pressed={showText}
           onClick={() => setShowText(!showText)} aria-label="Text preview" title="Text preview">
           Aa

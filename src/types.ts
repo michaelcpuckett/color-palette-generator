@@ -6,6 +6,9 @@ export type IHarmonyType =
   | "split"
   | "complementary";
 
+export type HarmonyType = Exclude<IHarmonyType, "primary">;
+export type HarmonySelection = Partial<Record<HarmonyType, readonly number[]>>;
+
 export type ColorPair = {
   background: string;
   text: "#fff" | "#000";

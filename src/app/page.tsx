@@ -4,15 +4,15 @@ import { useMemo, useRef, useState } from "react";
 import { ColorPickerForm } from "@/components/ColorPickerForm";
 import { CopyButton, Icon, ThemeToggle } from "@/components/Controls";
 import { SwatchPalette } from "@/components/SwatchPalette";
-import { generatePalettes, paletteCss } from "@/palette";
-import type { IHarmonyType } from "@/types";
+import { generatePalettes, paletteCss, paletteDisplayOrder, rotatedHue } from "@/palette";
+import type { HarmonySelection } from "@/types";
 import styles from "./page.module.css";
 
 const defaults = {
   hueAngle: 0,
   chromaValue: 0.15,
   numSwatches: 11,
-  enabledHarmonyTypes: [] as IHarmonyType[],
+  selectedAngles: {} as HarmonySelection,
 };
 
 function About() {
@@ -24,8 +24,10 @@ function About() {
       <h3>Color harmonies</h3>
       <p>Harmonies rotate the primary hue. Analogous colors sit at ±30° and
         ±60°, triadic at ±120°, split complementary at ±150° and complementary
-        at 180°. Tetradic adds the three other corners of a square.
-        Shared hues appear once.</p>
+        at 180°. For a full square tetradic palette, select both Tetradic
+        angles (−90° and +90°) and Complementary (180°).
+        Select each angle separately to add it to the preview and CSS export.
+        The arrow points from the rotation to the resulting hue.</p>
       <h3>Inspect a swatch</h3>
       <p>Select any shade or use the arrow keys to move along the palette.
         Grid view shows every shade number. Select a color value to copy it.</p>
@@ -57,7 +59,7 @@ export default function Home() {
   const [resetCount, setResetCount] = useState(0);
   const [panel, setPanel] = useState<"about" | "export" | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const palettes = useMemo(() => generatePalettes(options), [options]);
+  const palettes = useMemo(() => generatePalettes(options).sort(paletteDisplayOrder), [options]);
   const css = useMemo(() => paletteCss(palettes), [palettes]);
 
   function openPanel(name: "about" | "export") {
@@ -108,7 +110,7 @@ export default function Home() {
       <div className={styles.palettes} key={resetCount}>
         {palettes.map(palette => (
           <SwatchPalette key={palette.angleOffset} swatchPalette={palette}
-            hue={(options.hueAngle + palette.angleOffset) % 360} />
+            hue={rotatedHue(options.hueAngle, palette.angleOffset)} />
         ))}
       </div>
 
