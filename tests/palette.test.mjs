@@ -1,0 +1,184 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import Color from "colorjs.io";
+import { generatePalettes, paletteCss } from "../src/palette.ts";
+
+const defaults = { hueAngle: 0, chromaValue: 0.15, numSwatches: 11 };
+const offsets = {
+  analogous: [30, 60, 300, 330],
+  complementary: [180],
+  split: [150, 210],
+  tetradic: [90, 180, 270],
+  triadic: [120, 240],
+};
+
+test("all slider counts span 0 to 1000 with evenly rounded labels", () => {
+  for (let numSwatches = 3; numSwatches <= 41; numSwatches++) {
+    const [palette] = generatePalettes({ ...defaults, numSwatches });
+    const levels = palette.swatches.map(({ level }) => level);
+    assert.equal(levels.length, numSwatches);
+    assert.equal(levels[0], 0);
+    assert.equal(levels.at(-1), 1000);
+    for (let i = 1; i < numSwatches; i++) {
+      assert.ok(levels[i] > levels[i - 1]);
+      assert.ok(Math.abs(levels[i] - (1000 * i) / (numSwatches - 1)) <= 0.5);
+    }
+    if (numSwatches === 7) {
+      assert.deepEqual(levels, [0, 167, 333, 500, 667, 833, 1000]);
+    }
+  }
+});
+
+test("levels run from 98% to 10% lightness with a 54% midpoint", () => {
+  const [palette] = generatePalettes({ ...defaults, chromaValue: 0 });
+  palette.swatches.forEach(({ p3 }, i) => {
+    const [lightness, chroma] = new Color(p3.background).coords;
+    assert.ok(Math.abs(lightness - (0.98 - i * 0.088)) < 1e-6);
+    assert.equal(Number(chroma), 0);
+  });
+  const [primary] = generatePalettes(defaults);
+  assert.equal(primary.swatches[5].srgb.background, "#b0416b");
+  assert.equal(primary.swatches[5].p3.background, "oklch(54% 0.15 0)");
+});
+
+test("gamut mapping keeps the requested hue and lightness and only reduces chroma", () => {
+  for (const hueAngle of [0, 40, 105, 180, 210, 255, 264, 330]) {
+    const [palette] = generatePalettes({
+      hueAngle, chromaValue: 0.3, numSwatches: 41,
+    });
+    const hex = new Set();
+    palette.swatches.forEach(({ p3, srgb }, i) => {
+      const color = new Color(p3.background);
+      const [l, c, h] = color.coords.map(Number);
+      assert.ok(Math.abs(l - (0.98 - i * 0.022)) < 1e-10);
+      assert.equal(h, hueAngle);
+      assert.ok(c > 0 && c <= 0.3);
+      assert.ok(color.inGamut("p3", { epsilon: 1e-9 }));
+      if (c < 0.3) {
+        const more = new Color("oklch", [l, c + 1e-7, h]);
+        assert.ok(!more.inGamut("p3", { epsilon: 0 }));
+      }
+      hex.add(srgb.background);
+    });
+    assert.equal(hex.size, 41);
+  }
+});
+
+test("sRGB reduces chroma independently of the Display P3 result", () => {
+  const [palette] = generatePalettes({ ...defaults, hueAngle: 105 });
+  assert.equal(palette.swatches[0].srgb.background, "#fffcc5");
+  const p3 = new Color(palette.swatches[0].p3.background);
+  assert.ok(!p3.inGamut("srgb"));
+  assert.notEqual(p3.to("srgb").toString({ format: "hex" }), "#fffcc5");
+});
+
+test("all 32 harmony combinations produce exactly one palette per angle", () => {
+  const types = Object.keys(offsets);
+  for (let mask = 0; mask < 2 ** types.length; mask++) {
+    const enabledHarmonyTypes = types.filter((_, i) => mask & (1 << i));
+    const palettes = generatePalettes({
+      ...defaults,
+      hueAngle: 330,
+      chromaValue: 0.03,
+      numSwatches: 3,
+      enabledHarmonyTypes,
+    });
+    const expected = new Set([0, ...enabledHarmonyTypes.flatMap(t => offsets[t])]);
+    assert.deepEqual(
+      palettes.map(p => p.angleOffset),
+      [...expected].sort((a, b) => a - b)
+    );
+    for (const { angleOffset, swatches } of palettes) {
+      const hue = new Color(swatches[1].p3.background).coords[2];
+      assert.equal(Number(hue), (330 + angleOffset) % 360);
+    }
+  }
+});
+
+test("text contrast is evaluated after mapping and rounding in each gamut", () => {
+  const palettes = generatePalettes({
+    ...defaults,
+    hueAngle: 270,
+    chromaValue: 0.3,
+    numSwatches: 12,
+    enabledHarmonyTypes: Object.keys(offsets),
+  });
+  const swatch = palettes[0].swatches[5];
+  assert.equal(swatch.level, 455);
+  assert.deepEqual(swatch.srgb, { background: "#4a65ff", text: "#000" });
+  assert.equal(swatch.p3.text, "#fff");
+
+  for (const { swatches } of palettes) {
+    for (const { srgb, p3 } of swatches) {
+      for (const { background, text } of [srgb, p3]) {
+        const color = new Color(background);
+        const ratio = color.contrastWCAG21(text);
+        assert.ok(ratio >= 4.5);
+        assert.ok(ratio >= color.contrastWCAG21(text === "#fff" ? "#000" : "#fff"));
+      }
+    }
+  }
+});
+
+test("CSS pairs the fallback and wide-gamut text with their backgrounds", () => {
+  const css = paletteCss(generatePalettes({
+    ...defaults,
+    hueAngle: 270,
+    chromaValue: 0.3,
+    numSwatches: 12,
+  }));
+  const [fallback, wide] = css.split("@media (color-gamut: p3)");
+  assert.match(fallback, /^:root \{[^{}]+\}\s*$/);
+  assert.match(fallback, /--swatch--primary--455: #4a65ff;/);
+  assert.match(fallback, /--swatch--text-on--primary--455: #000;/);
+  assert.match(wide, /^\s*\{\s*@supports \(color: oklch\(50% 0 0\)\) \{\s*:root \{[^{}]+\}\s*\}\s*\}$/);
+  assert.match(wide, /--swatch--primary--455: oklch\(/);
+  assert.match(wide, /--swatch--text-on--primary--455: #fff;/);
+});
+
+test("only tetradic exports the quarter turns, including alongside analogous", () => {
+  const analogous = generatePalettes({
+    ...defaults,
+    enabledHarmonyTypes: ["analogous"],
+  });
+  assert.deepEqual(analogous.map(p => p.cssIdentifier), [
+    "primary", "analogous-1", "analogous-2",
+    "analogous-negative-2", "analogous-negative-1",
+  ]);
+  assert.doesNotMatch(paletteCss(analogous), /tetradic|analogous-(negative-)?3/);
+
+  const combined = generatePalettes({
+    ...defaults,
+    enabledHarmonyTypes: ["analogous", "tetradic"],
+  });
+  const css = paletteCss(combined);
+  assert.doesNotMatch(css, /analogous-(negative-)?3/);
+  assert.match(css, /--swatch--tetradic-1--500: oklch\(54% [\d.]+ 90\);/);
+  assert.match(css, /--swatch--tetradic-3--500: oklch\(54% [\d.]+ 270\);/);
+});
+
+test("complementary and tetradic share a single 180° palette and CSS aliases", () => {
+  const palettes = generatePalettes({
+    ...defaults,
+    enabledHarmonyTypes: ["complementary", "tetradic"],
+  });
+  const css = paletteCss(palettes);
+  assert.ok(!css.includes("\\"));
+  for (const prefix of ["--swatch--", "--swatch--text-on--"]) {
+    const alias = prefix + "tetradic-2--500";
+    assert.ok(css.includes(alias + ": var(" + prefix + "complementary--500);"));
+  }
+  const tetradic = generatePalettes({ ...defaults, enabledHarmonyTypes: ["tetradic"] });
+  assert.deepEqual(tetradic.map(p => p.cssIdentifier), [
+    "primary", "tetradic-1", "tetradic-2", "tetradic-3",
+  ]);
+});
+
+test("invalid inputs cannot create non-finite values or repeated levels", () => {
+  for (const input of [
+    { numSwatches: 1 }, { numSwatches: 3.5 }, { numSwatches: 1002 },
+    { hueAngle: NaN }, { chromaValue: -0.1 }, { chromaValue: Infinity },
+  ]) {
+    assert.throws(() => generatePalettes({ ...defaults, ...input }), RangeError);
+  }
+});

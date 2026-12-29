@@ -100,7 +100,7 @@ export function ColorPickerForm({
       <details open>
         <summary>Base Color</summary>
         <fieldset>
-          <legend>Base Color (LCH)</legend>
+          <legend>Base Color (OKLCH)</legend>
           <label>
             Hue
             <div>
@@ -119,9 +119,9 @@ export function ColorPickerForm({
                 <option value="60" label="60deg"></option>
                 <option value="90" label="90deg"></option>
                 <option value="120" label="120deg"></option>
-                <option value="150" label="120deg"></option>
+                <option value="150" label="150deg"></option>
                 <option value="180" label="180deg"></option>
-                <option value="210" label="180deg"></option>
+                <option value="210" label="210deg"></option>
                 <option value="240" label="240deg"></option>
                 <option value="270" label="270deg"></option>
                 <option value="300" label="300deg"></option>
@@ -166,7 +166,7 @@ export function ColorPickerForm({
                 max="41"
                 step="1"
                 defaultValue={numSwatches}
-                name="chroma"
+                name="numSwatches"
               />
               <output>{numSwatches}</output>
             </div>
@@ -193,7 +193,7 @@ export function ColorPickerForm({
               name="harmony"
               value="analogous"
             />
-            <p>Analogous</p>
+            <p>Analogous (±30°, ±60°)</p>
           </label>
           <label>
             <input

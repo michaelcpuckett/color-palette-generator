@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OKLCH gamut comparison</title>
+<style>
+  * {box-sizing:border-box}
+  body {margin:0;background:#f7f7f4;color:#202422;font:16px/1.55 system-ui,sans-serif}
+  main {max-width:1120px;margin:auto;padding:clamp(16px,4vw,52px)}
+  h1,h2,p {margin:0 0 12px}
+  h1 {font-size:clamp(30px,4.6vw,48px);letter-spacing:-.045em;line-height:1.12}
+  h2 {font-size:21px;letter-spacing:-.025em}
+  p {max-width:80ch;color:#515650}
+  header {margin-bottom:26px}
+  .eyebrow {font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.13em;margin-bottom:12px}
+  .controls,.presets {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  label {display:grid;gap:4px;font-size:13px;font-weight:600;flex:1;min-width:105px}
+  select,button {font:inherit;color:inherit;cursor:pointer}
+  select {border:1px solid #b5bab5;border-radius:7px;background:white;padding:10px;font-size:15px}
+  .presets {margin:14px 0 20px;gap:6px}
+  .presets button {border:1px solid #cccfc9;background:transparent;border-radius:30px;font-size:13px;padding:5px 12px}
+  .presets button[aria-pressed=true] {color:white;background:#262c28;border-color:#262c28}
+  .card {padding:clamp(12px,2.4vw,26px);border-radius:14px;border:1px solid #dcded8;background:white;margin-bottom:28px}
+  .ramp {display:grid;grid-template-columns:108px repeat(11,minmax(0,1fr));align-items:center;gap:2px}
+  .labels {font-weight:600;font-size:14px;line-height:1.3}
+  .labels span {display:flex;align-items:center;height:clamp(52px,7vw,78px)}
+  .ramp button {padding:0;border:0;position:relative;background:none;display:grid;gap:2px}
+  .ramp i {display:block;height:clamp(52px,7vw,78px);box-shadow:inset 0 0 0 1px #0000000c}
+  .ramp small,.gap {font:12px/26px ui-monospace,monospace;color:#616661;height:26px}
+  .ramp button[aria-pressed=true]::after {content:"";position:absolute;inset:26px 0 0;outline:2px solid #202422;box-shadow:inset 0 0 0 2px white;border-radius:3px}
+  .ramp button[aria-pressed=true] small {font-weight:bold;color:black}
+  .ramp button:hover small {text-decoration:underline}
+  #detail {margin-top:22px}
+  #detail h2 {margin-bottom:4px}
+  table {width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+  th,td {text-align:right;border-bottom:1px solid #e7e8e5;padding:10px 4px}
+  th:first-child,td:first-child {text-align:left}
+  thead {color:#545b57;font-size:13px}
+  tbody th {font-weight:560}
+  .value {max-width:28ch;font:12px/1.4 ui-monospace,monospace;overflow-wrap:anywhere}
+  .note {margin:12px 0 0;font-size:14px}
+  #warning {color:#855209}
+  #warning:empty {display:none}
+  .summary {margin:14px 0}
+  @media(max-width:650px) {
+    .ramp {grid-template-columns:68px repeat(11,minmax(0,1fr));gap:1px}
+    .labels,.ramp small {font-size:10px}
+    .ramp small {writing-mode:vertical-rl;line-height:1;justify-self:center;height:34px}
+    .gap {height:34px}
+    .ramp button[aria-pressed=true]::after {inset:34px 0 0}
+    table,thead {font-size:12px}
+    .value {display:none}
+    .presets button {padding:5px 9px}
+    .controls {gap:6px}
+    label {min-width:84px}
+    select {font-size:13px;padding:8px 2px}
+  }
+</style>
+<main>
+  <header>
+    <p class="eyebrow">OKLCH &nbsp; / &nbsp; PALETTE STUDY</p>
+    <h1>How much color do we keep?</h1>
+    <p>The first row uses the previous perceptual mapping. The generator now uses the second row, keeping hue and lightness fixed. Switch lightness ranges to see how the endpoints affect each method.</p>
+  </header>
+  <div class="controls">
+    <label>Lightness range<select id="range"><option value="generator">10–98% (new)</option><option value="previous">0.25–99.75% (old)</option></select></label>
+    <label>Hue<select id="hue"></select></label>
+    <label>Chroma<select id="chroma"><option>0.05</option><option selected>0.15</option><option value="0.3">0.30</option></select></label>
+    <label>Output<select id="profile"><option value="srgb">sRGB</option><option value="p3">Display P3</option></select></label>
+  </div>
+  <div class="presets" id="presets" aria-label="Examples"></div>
+  <section class="card">
+    <p class="note" id="warning"></p>
+    <div class="ramp" id="ramp">
+      <div class="labels"><div class="gap"></div><span>Perceptual</span><span>Fixed L &amp; H</span></div>
+    </div>
+    <p class="note">Select a column to inspect the colors. Try the lightest yellow and the darker blues.</p>
+    <div id="detail" aria-live="polite"></div>
+  </section>
+  <h2 id="heading"></h2>
+  <p>These averages cover 360 hues, three chroma settings and 11 lightness levels per palette. They reflect the selected lightness range and gamut.</p>
+  <div id="metrics"></div>
+  <p class="note" id="method"></p>
+  <p class="note" id="density"></p>
+  <p class="note">The previous method maps to Display P3 with Color.js, then converts that result to sRGB. The generator now maps the original request separately to each gamut. Both sRGB outputs use rounded 8-bit hex values.</p>
+</main>
+<script type="application/json" id="measurements">/*DATA*/</script>
+<script>
+  const $ = id => document.getElementById(id);
+  const report = JSON.parse($("measurements").textContent);
+  const hues = [...new Set(Object.keys(report.generator.examples).map(k => k.split("/")[0]))];
+  for (const h of hues) $("hue").add(new Option(h + "°", h));
+  const presets = [
+    ["Default", 0, "0.15", 5], ["Yellow", 105, "0.15", 0],
+    ["Cyan", 210, "0.15", 1], ["Blue", 255, "0.15", 8],
+    ["Magenta", 330, "0.3", 4]
+  ];
+  for (const [name, hue, chroma, index] of presets) {
+    const button = document.createElement("button");
+    button.textContent = name;
+    button.onclick = () => {
+      $("hue").value = hue;
+      $("chroma").value = chroma;
+      selected = index;
+      render();
+    };
+    $("presets").append(button);
+  }
+  let selected = 0;
+  $("hue").value = "105";
+  const columns = Array.from({length:11}, (_, i) => {
+    const column = document.createElement("button");
+    column.setAttribute("aria-label", "Inspect level " + i * 100);
+    column.innerHTML = "<small>" + i * 100 + "</small><i></i><i></i>";
+    column.onclick = () => { selected = i; render(); };
+    $("ramp").append(column);
+    return column;
+  });
+  const fmt = (n, digits = 2) => n.toFixed(digits);
+  function row(name, [l,c,h], css) {
+    const angle = h === null || c < 0.0002 ? "–" : fmt(h, 1) + "°";
+    return "<tr><th>" + name + "</th><td>" + fmt(l * 100) + "%</td><td>" +
+      fmt(c, 4) + "</td><td>" + angle + "</td><td class='value'>" +
+      css + "</td></tr>";
+  }
+  function render() {
+    const hue = +$("hue").value, chroma = +$("chroma").value;
+    const profile = $("profile").value, p3 = profile === "p3";
+    const range = $("range").value;
+    const {examples, summary} = report[range];
+    const pairs = examples[hue + "/" + chroma][profile];
+    $("warning").textContent = p3 && !(matchMedia("(color-gamut: p3)").matches &&
+      CSS.supports("color", "oklch(50% 0 0)"))
+      ? "This browser or screen may approximate P3. The measurements still describe the P3 values." : "";
+    [...$("presets").children].forEach((el,i) =>
+      el.setAttribute("aria-pressed", presets[i][1] === hue && +presets[i][2] === chroma));
+    columns.forEach((button,i) => {
+      const pair = pairs[i];
+      button.setAttribute("aria-pressed", i === selected);
+      button.children[1].style.background = pair.perceptual.css;
+      button.children[2].style.background = pair.preserved.css;
+    });
+    const {perceptual, preserved, difference} = pairs[selected];
+    const lightness = range === "generator" ? 0.98 - selected * 0.088 : 0.9975 - selected * 0.0995;
+    const target = [lightness, chroma, hue];
+    $("detail").innerHTML = "<h2>Level " + selected * 100 + "</h2>" +
+      "<table><thead><tr><th>Method</th><th>Lightness</th><th>Chroma</th><th>Hue</th><th class='value'>CSS color</th></tr></thead><tbody>" +
+      row("Requested", target, "–") + row("Perceptual", perceptual.coords, perceptual.css) +
+      row("Fixed L &amp; H", preserved.coords, preserved.css) +
+      "</tbody></table><p class='note'>Color difference between outputs is <b>" +
+      fmt(difference, 4) + " ΔE<sub>OK</sub></b>. Zero means the two colors match.</p>";
+    const s = summary[profile];
+    $("heading").textContent = (p3 ? "Display P3" : "sRGB") + " across " + s.n.toLocaleString("en-US") + " colors";
+    const metric = (title, key, digits, unit) => "<tr><th>" + title + "</th><td>" +
+      fmt(s.perceptual[key],digits) + unit + "</td><td>" + fmt(s.preserved[key],digits) + unit + "</td></tr>";
+    $("metrics").innerHTML = "<table class='summary'><thead><tr><th>Average</th><th>Perceptual</th><th>Fixed L &amp; H</th></tr></thead><tbody>" +
+      metric("Absolute lightness error", "lightness", 2, " pp") +
+      metric("Absolute hue error", "hue", 2, "°") +
+      metric("Output chroma", "chroma", 4, "") +
+      metric("Distance to request (ΔE<sub>OK</sub>)", "distance", 4, "") + "</tbody></table>";
+    $("method").textContent = "Lightness error is measured in percentage points. Hue error uses the shorter arc and excludes near-neutral colors. Both outputs had chroma of at least 0.04 for " + s.hueSamples.toLocaleString("en-US") + " samples. The preferred black or white text color changed in " + s.textChanges + " samples.";
+    $("density").textContent = "With hue and lightness fixed, 41 swatches and chroma 0.15, " + report.previous.repeats.preserved + " of 360 sRGB palettes had adjacent identical hex colors on the old scale. The new scale had " + report.generator.repeats.preserved + ".";
+  }
+  for (const el of document.querySelectorAll("select")) el.onchange = render;
+  render();
+</script>
+</html>

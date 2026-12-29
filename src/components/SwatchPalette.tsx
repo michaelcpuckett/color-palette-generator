@@ -1,42 +1,39 @@
-import { ISwatchPalette } from "@/types";
-import { Fragment } from "react";
+import { swatchProperties } from "@/palette";
+import type { ISwatchPalette } from "@/types";
 import styles from "./SwatchPalette.module.css";
 
 export function SwatchPalette({
-  numSwatches,
-  swatchPalette: { label, style, angleOffset },
+  swatchPalette: { label, cssIdentifier, swatches, angleOffset },
 }: {
-  numSwatches: number;
   swatchPalette: ISwatchPalette;
 }) {
-  const lightnessValues = Array.from(
-    { length: numSwatches },
-    (_, i) => i * Math.floor(1000 / (numSwatches - 1))
-  );
-
   return (
-    <Fragment>
+    <>
       <h3>
         {label} - {angleOffset}°
       </h3>
-      <ul role="list" className={styles.swatches} style={style}>
-        {lightnessValues.map((lightnessValue) => (
-          <li
-            key={lightnessValue}
-            className={`swatch swatch--${lightnessValue}`}
-          >
-            <div
-              style={{
-                backgroundColor: `var(--swatch--dynamic--${lightnessValue})`,
-              }}
-            />
-            <small>
-              <span className="visually-hidden">Swatch </span>
-              {lightnessValue}
-            </small>
-          </li>
-        ))}
+      <ul role="list" className={styles.swatches}>
+        {swatches.map(({ level }) => {
+          const { background, text } = swatchProperties(cssIdentifier, level);
+          return (
+            <li key={level} className={`swatch swatch--${level}`}>
+              <div
+                aria-hidden="true"
+                style={{
+                  backgroundColor: `var(${background})`,
+                  color: `var(${text})`,
+                }}
+              >
+                Aa
+              </div>
+              <small>
+                <span className="visually-hidden">Swatch </span>
+                {level}
+              </small>
+            </li>
+          );
+        })}
       </ul>
-    </Fragment>
+    </>
   );
 }
