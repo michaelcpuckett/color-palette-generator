@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Color Palette Generator",
-  description: "Generate color palettes in the Oklch color space.",
+  description: "Create OKLCH color palettes and export CSS variables for sRGB and Display P3.",
 };
 
 export default function RootLayout({
@@ -12,7 +12,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: `
+          try {
+            const mode = localStorage.getItem("palette-theme");
+            if (mode === "light" || mode === "dark") document.documentElement.dataset.theme = mode;
+          } catch {}
+        ` }} />
+      </head>
       <body>{children}</body>
     </html>
   );

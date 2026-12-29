@@ -1,126 +1,146 @@
 "use client";
 
+import { useMemo, useRef, useState } from "react";
 import { ColorPickerForm } from "@/components/ColorPickerForm";
+import { CopyButton, Icon, ThemeToggle } from "@/components/Controls";
 import { SwatchPalette } from "@/components/SwatchPalette";
 import { generatePalettes, paletteCss } from "@/palette";
 import type { IHarmonyType } from "@/types";
-import { Fragment, useState } from "react";
 import styles from "./page.module.css";
 
-export default function Home() {
-  const [numSwatches, setNumSwatches] = useState(11);
-  const [hueAngle, setHueAngle] = useState(0);
-  const [chromaValue, setChromaValue] = useState(0.15);
-  const [enabledHarmonyTypes, setEnabledHarmonyTypes] = useState<
-    IHarmonyType[]
-  >([]);
+const defaults = {
+  hueAngle: 0,
+  chromaValue: 0.15,
+  numSwatches: 11,
+  enabledHarmonyTypes: [] as IHarmonyType[],
+};
 
-  const swatchPalettes = generatePalettes({
-    hueAngle,
-    chromaValue,
-    numSwatches,
-    enabledHarmonyTypes,
-  });
-  const css = paletteCss(swatchPalettes);
+function About() {
+  return (
+    <div className={styles.about}>
+      <p>Choose a hue and a maximum chroma. Each palette has evenly spaced
+        OKLCH lightness steps from 98% to 10%. The generator keeps hue and
+        lightness fixed and reduces chroma only as needed for each display gamut.</p>
+      <h3>Color harmonies</h3>
+      <p>Harmonies rotate the primary hue. Analogous colors sit at ±30° and
+        ±60°, triadic at ±120°, split complementary at ±150° and complementary
+        at 180°. Tetradic adds the three other corners of a square.
+        Shared hues appear once.</p>
+      <h3>Inspect a swatch</h3>
+      <p>Select any shade or use the arrow keys to move along the palette.
+        Grid view shows every shade number. Select a color value to copy it.</p>
+      <p>Each swatch uses black or white text, whichever gives the higher{" "}
+        <a href="https://webaim.org/resources/contrastchecker/">WCAG contrast ratio</a>.
+        We calculate contrast separately for the exported sRGB and Display P3 colors.</p>
+      <h3>Learn more</h3>
+      <p className={styles.links}>
+        <a href="https://developer.mozilla.org/en-US/docs/Glossary/Color_space">Color spaces</a>
+        <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/oklch">oklch()</a>
+        <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/color">color()</a>
+        <a href="https://github.com/michaelcpuckett/color-palette-generator">GitHub</a>
+      </p>
+    </div>
+  );
+}
+
+function downloadCss(css: string) {
+  const url = URL.createObjectURL(new Blob([css], { type: "text/css" }));
+  const link = document.createElement("a");
+  link.download = "palette.css";
+  link.href = url;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export default function Home() {
+  const [options, setOptions] = useState(defaults);
+  const [resetCount, setResetCount] = useState(0);
+  const [panel, setPanel] = useState<"about" | "export" | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const palettes = useMemo(() => generatePalettes(options), [options]);
+  const css = useMemo(() => paletteCss(palettes), [palettes]);
+
+  function openPanel(name: "about" | "export") {
+    setPanel(name);
+    dialog.current?.showModal();
+  }
 
   return (
-    <Fragment>
+    <main className={styles.page}>
       <style>{css}</style>
       <header>
-        <h1>Color Palette Generator</h1>
-        <details>
-          <summary>About</summary>
-          <div>
-            <p>
-              This tool creates OKLCH palettes with evenly spaced lightness
-              steps from 98% to 10%. Choose a hue and a maximum chroma.
-              Each swatch keeps its hue and lightness while reducing chroma
-              only as needed to fit sRGB and Display P3 separately.
-            </p>
-            <p>
-              Color harmonies are based on the primary palette. The tool
-              generates complementary, split-complementary, triadic, tetradic,
-              and analogous palettes. Each harmony is defined by an angle offset
-              from the primary palette.
-            </p>
-            <p>
-              Each swatch uses black or white text, whichever gives the higher{" "}
-              <a
-                href="https://webaim.org/resources/contrastchecker/"
-                target="_blank"
-              >
-                WCAG 2.1 contrast ratio
-              </a>
-              . Text colors are calculated separately for sRGB and Display P3.
-            </p>
-            <p>
-              Paste the CSS output into your stylesheet to use the palette.
-              It defines sRGB hex colors on :root and switches to OKLCH on
-              Display P3 screens in browsers that support it.
-            </p>
-            <p>
-              See the code on{" "}
-              <a href="https://github.com/michaelcpuckett/oklab-color-palette-generator">
-                Github
-              </a>
-              .
-            </p>
-            <h2>Useful MDN Links</h2>
-            <ul>
-              <li>
-                <a
-                  href="https://developer.mozilla.org/en-US/docs/Glossary/Color_space"
-                  target="_blank"
-                >
-                  Color Spaces
-                </a>
-              </li>
-              <li>
-                <a
-                  href="https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/oklch"
-                  target="_blank"
-                >
-                  oklch() CSS Function
-                </a>
-              </li>
-              <li>
-                <a
-                  href="https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/color"
-                  target="_blank"
-                >
-                  color() CSS Function
-                </a>
-              </li>
-            </ul>
+        <div className={styles.topbar}>
+          <div className={styles.brand}>
+            <svg width="38" height="34" viewBox="0 0 38 34" aria-hidden="true">
+              <rect x="2" y="3" width="13" height="30" rx="4" fill="#6676ed" />
+              <rect x="2" y="3" width="13" height="30" rx="4" fill="#21bbab" transform="rotate(27 8.5 26.5)" />
+              <rect x="2" y="3" width="13" height="30" rx="4" fill="#ffb435" transform="rotate(54 8.5 26.5)" />
+              <rect x="2" y="3" width="13" height="30" rx="4" fill="#ed507c" transform="rotate(81 8.5 26.5)" />
+              <circle cx="8.5" cy="26.5" r="2" fill="white" />
+            </svg>
+            OKLCH
           </div>
-        </details>
-      </header>
-      <main className={styles.page}>
-        <h2>Configuration</h2>
-        <ColorPickerForm
-          setNumSwatches={setNumSwatches}
-          numSwatches={numSwatches}
-          setChromaValue={setChromaValue}
-          chromaValue={chromaValue}
-          setHueAngle={setHueAngle}
-          hueAngle={hueAngle}
-          setEnabledHarmonyTypes={setEnabledHarmonyTypes}
-          enabledHarmonyTypes={enabledHarmonyTypes}
-        />
-        <div className="main">
-          <h2>Swatch Palettes</h2>
-          {swatchPalettes.map((swatchPalette) => (
-            <SwatchPalette
-              key={swatchPalette.angleOffset}
-              swatchPalette={swatchPalette}
-            />
-          ))}
-          <details aria-labelledby="summary--css-output">
-            <summary id="summary--css-output">CSS Output</summary>
-            <textarea readOnly value={css} />
-          </details>
+          <button className="quiet" onClick={() => openPanel("about")}>
+            <Icon name="info" size={16} />About
+          </button>
+          <ThemeToggle />
         </div>
-      </main>
-    </Fragment>
+        <div className={styles.intro}>
+          <div>
+            <h1>Color palette generator</h1>
+            <p>Create harmonious color scales and export them as CSS variables.</p>
+          </div>
+          <div className={styles.actions}>
+            <button className="quiet" onClick={() => {
+              setOptions(defaults);
+              setResetCount(count => count + 1);
+            }}>
+              <Icon name="reset" size={17} />Reset
+            </button>
+            <button className="solid" onClick={() => openPanel("export")}>
+              <Icon name="code" />Export CSS
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <ColorPickerForm options={options} onChange={setOptions} />
+      <div className={styles.palettes} key={resetCount}>
+        {palettes.map(palette => (
+          <SwatchPalette key={palette.angleOffset} swatchPalette={palette}
+            hue={(options.hueAngle + palette.angleOffset) % 360} />
+        ))}
+      </div>
+
+      <dialog ref={dialog} aria-labelledby="panel-heading"
+        onClose={() => setPanel(null)}
+        onClick={event => {
+          if (event.target === event.currentTarget) dialog.current?.close();
+        }}>
+        <div className={styles.panel}>
+          <div className={styles.panelTitle}>
+            <h2 id="panel-heading">{panel === "about" ? "About the generator" : "Export CSS"}</h2>
+            <button aria-label="Close" onClick={() => dialog.current?.close()}>
+              <Icon name="close" size={21} />
+            </button>
+          </div>
+          {panel === "about" && <About />}
+          {panel === "export" && (
+            <>
+              <p>Paste these variables into your stylesheet. They use sRGB hex
+                colors by default and switch to OKLCH on supported Display P3 screens.</p>
+              <textarea aria-label="CSS output" value={css} readOnly wrap="off"
+                onFocus={event => event.currentTarget.select()} />
+              <div className={styles.actions}>
+                <button className="quiet" onClick={() => downloadCss(css)}>
+                  <Icon name="download" />Download .css
+                </button>
+                <CopyButton className="solid" label="Copy CSS" value={css}>Copy CSS</CopyButton>
+              </div>
+            </>
+          )}
+        </div>
+      </dialog>
+    </main>
   );
 }
