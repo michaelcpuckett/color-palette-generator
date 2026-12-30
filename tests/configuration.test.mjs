@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { configurationHash, defaults, parseConfiguration, withOptions } from "../src/configuration.ts";
+import { configurationHash, defaults, defaultView, parseConfiguration, withOptions } from "../src/configuration.ts";
 import {
   generatePalettes, harmonyOptions, harmonyPresets, paletteCss, presetState, toggleHarmony, togglePreset,
 } from "../src/palette.ts";
@@ -68,6 +68,21 @@ test("the bare URL restores the defaults and Reset needs no fragment", () => {
   }
 });
 
+test("text defaults on for every palette and can be switched off independently", () => {
+  const config = parseConfiguration("#angles=30&grid=0&shades=30:300");
+  assert.equal(defaultView.showText, true);
+  assert.equal(config.views[0].showText, true);
+  assert.equal(config.views[30].showText, true);
+  assert.equal(configurationHash(config), "#angles=30&grid=0&shades=30:300");
+  config.views[0].showText = false;
+  assert.equal(configurationHash(config), "#angles=30&grid=0&text=30&shades=30:300");
+  assert.deepEqual(parseConfiguration(configurationHash(config)), config);
+  config.views[30].showText = false;
+  assert.equal(configurationHash(config), "#angles=30&grid=0&text=none&shades=30:300");
+  assert.deepEqual(parseConfiguration(configurationHash(config)), config);
+  assert.equal(parseConfiguration("#text=none").views[0].showText, false);
+});
+
 test("Standard is the default and old swatch counts map to the nearest scale", () => {
   assert.equal(defaults.options.scale, "standard");
   assert.equal(parseConfiguration("#swatches=11").options.scale, "standard");
@@ -94,7 +109,6 @@ test("a bookmark restores the same palettes, CSS and independent views", () => {
     views: {
       0: { level: 50, grid: true, showText: false },
       [-60]: { level: 950, grid: true, showText: true },
-      30: { level: 500, grid: false, showText: true },
       180: { level: 350, grid: false, showText: false },
     },
     theme: "dark",
@@ -124,7 +138,7 @@ test("bad values do not break other fields or add unselected palettes", () => {
   const restored = parseConfiguration("#hue=NaN&chroma=0.23&swatches=100000&angles=-30,-30,45,%ZZ&text=30&grid=0&shades=0:1001,-30:-1,45:100&theme=purple");
   assert.deepEqual(restored, {
     options: { ...defaults.options, chromaValue: 0.23, selectedAngles: { analogous: [-30] } },
-    views: { 0: { grid: true, level: 500, showText: false } },
+    views: { 0: { grid: true, level: 500, showText: true } },
   });
   assert.deepEqual(parseConfiguration("#hue=361&chroma=1&swatches=2"), defaults);
 });

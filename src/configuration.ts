@@ -17,7 +17,7 @@ export type Configuration = {
   theme?: Theme;
 };
 
-export const defaultView: PaletteView = { level: 500, grid: false, showText: false };
+export const defaultView: PaletteView = { level: 500, grid: false, showText: true };
 export const defaults: Configuration = {
   options: { hueAngle: 0, chromaValue: 0.15, scale: "standard", selectedAngles: {} },
   views: {},
@@ -53,13 +53,13 @@ export function configurationHash({ options, views, theme }: Configuration): str
 
   const offsets = [0, ...angles];
   const grid = offsets.filter(angle => views[angle]?.grid);
-  const text = offsets.filter(angle => views[angle]?.showText);
+  const text = offsets.filter(angle => views[angle]?.showText ?? defaultView.showText);
   const shades = offsets.flatMap(angle => {
     const level = views[angle]?.level ?? defaultView.level;
     return level === defaultView.level ? [] : [angle + ":" + level];
   });
   if (grid.length) fields.set("grid", grid.join(","));
-  if (text.length) fields.set("text", text.join(","));
+  if (text.length !== offsets.length) fields.set("text", text.join(",") || "none");
   if (shades.length) fields.set("shades", shades.join(","));
   if (theme) fields.set("theme", theme);
   const hash = fields.toString().replaceAll("%2C", ",").replaceAll("%3A", ":");
@@ -91,17 +91,20 @@ export function parseConfiguration(hash: string): Configuration {
   const scale = fine ? "fine" : "standard";
   const grid = list("grid");
   const text = list("text");
+  // Existing links list the palettes with text. An omitted list now means all of them.
+  const offsets = [0, ...activeAngles(selectedAngles)];
+  const explicitText = text.has("none") || offsets.some(angle => text.has(String(angle)));
   const shades = new Map<number, number>();
   for (const pair of list("shades")) {
     const match = /^(-?\d{1,3}):(\d{1,4})$/.exec(pair);
     if (match && Number(match[2]) <= 1000) shades.set(Number(match[1]), Number(match[2]));
   }
   const views: Configuration["views"] = {};
-  for (const angle of [0, ...activeAngles(selectedAngles)]) {
+  for (const angle of offsets) {
     const level = nearestShade(shades.get(angle) ?? defaultView.level, scale);
     const isGrid = grid.has(String(angle));
-    const showText = text.has(String(angle));
-    if (level !== defaultView.level || isGrid || showText) {
+    const showText = explicitText ? text.has(String(angle)) : defaultView.showText;
+    if (level !== defaultView.level || isGrid || showText !== defaultView.showText) {
       views[angle] = { level, grid: isGrid, showText };
     }
   }
