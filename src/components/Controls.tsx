@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import type { Theme } from "@/configuration";
 
 const paths = {
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></>,
@@ -9,6 +10,7 @@ const paths = {
   code: <path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16" />,
   reset: <path d="M3 5v5h5M3.5 10a8.5 8.5 0 1 1 2 8" />,
   copy: <><rect x="8" y="8" width="12" height="13" rx="2" /><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1" /></>,
+  link: <><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.8 1.8" /><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.8-1.8" /></>,
   check: <path d="m5 12 4.5 4.5L19 7" />,
   grid: <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />,
   strip: <path d="M3 4h18v16H3zM9 4v16m6-16v16" />,
@@ -28,28 +30,39 @@ export function Icon({ name, size = 18 }: { name: keyof typeof paths; size?: num
   );
 }
 
-export function ThemeToggle() {
-  const [theme, setTheme] = useState<string>();
+export function ThemeToggle({ theme, onChange }: {
+  theme?: Theme;
+  onChange: (mode: Theme) => void;
+}) {
+  const [active, setActive] = useState<Theme>();
 
   useEffect(() => {
     const media = matchMedia("(prefers-color-scheme: dark)");
     function sync() {
-      setTheme(document.documentElement.dataset.theme || (media.matches ? "dark" : "light"));
+      let mode = theme;
+      if (!mode) {
+        try {
+          const saved = localStorage.getItem("palette-theme");
+          if (saved === "light" || saved === "dark") mode = saved;
+        } catch {}
+      }
+      mode ??= media.matches ? "dark" : "light";
+      document.documentElement.dataset.theme = mode;
+      setActive(mode);
     }
     sync();
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
-  }, []);
+  }, [theme]);
 
   return (
     <div className="segment theme" role="group" aria-label="Appearance">
       {(["light", "dark"] as const).map(mode => (
         <button key={mode} type="button" aria-label={mode + " mode"}
           title={mode === "light" ? "Light mode" : "Dark mode"}
-          aria-pressed={mode === theme}
+          aria-pressed={mode === active}
           onClick={() => {
-            document.documentElement.dataset.theme = mode;
-            setTheme(mode);
+            onChange(mode);
             try {
               localStorage.setItem("palette-theme", mode);
             } catch {
@@ -63,8 +76,9 @@ export function ThemeToggle() {
   );
 }
 
-export function CopyButton({ value, label, children, className }: {
-  value: string;
+export function CopyButton({ value, label, children, className, icon = "copy" }: {
+  value: string | (() => string);
+  icon?: "copy" | "link";
   label: string;
   children: ReactNode;
   className?: string;
@@ -78,7 +92,7 @@ export function CopyButton({ value, label, children, className }: {
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(value);
+      await navigator.clipboard.writeText(typeof value === "function" ? value() : value);
       setStatus("Copied");
     } catch {
       setStatus("Copy failed");
@@ -89,7 +103,7 @@ export function CopyButton({ value, label, children, className }: {
     <button className={className} onClick={copy} title={label}
       aria-label={label} type="button">
       {children}
-      <Icon size={16} name={status === "Copied" ? "check" : "copy"} />
+      <Icon size={16} name={status === "Copied" ? "check" : icon} />
       <span role="status" className="feedback">{status}</span>
     </button>
   );

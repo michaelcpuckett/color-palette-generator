@@ -1,0 +1,113 @@
+import { harmonyOptions } from "./palette.ts";
+import type { HarmonySelection } from "./types";
+
+export type GeneratorOptions = {
+  hueAngle: number;
+  chromaValue: number;
+  numSwatches: number;
+  selectedAngles: HarmonySelection;
+};
+
+export type PaletteView = { level: number; grid: boolean; showText: boolean };
+export type Theme = "light" | "dark";
+export type Configuration = {
+  options: GeneratorOptions;
+  // Key views by signed rotation, with 0 for Primary, independent of the base hue.
+  views: Partial<Record<number, PaletteView>>;
+  theme?: Theme;
+};
+
+export const defaultView: PaletteView = { level: 500, grid: false, showText: false };
+export const defaults: Configuration = {
+  options: { hueAngle: 0, chromaValue: 0.15, numSwatches: 11, selectedAngles: {} },
+  views: {},
+};
+
+function activeAngles(selection: HarmonySelection) {
+  return harmonyOptions
+    .filter(({ type, angle }) => selection[type]?.includes(angle))
+    .map(({ angle }) => angle);
+}
+
+export function withOptions(config: Configuration, options: GeneratorOptions): Configuration {
+  if (options.selectedAngles === config.options.selectedAngles) return { ...config, options };
+  // Removing a palette also removes its inspector settings from the bookmark.
+  const views: Configuration["views"] = {};
+  for (const angle of [0, ...activeAngles(options.selectedAngles)]) {
+    if (config.views[angle]) views[angle] = config.views[angle];
+  }
+  return { ...config, options, views };
+}
+
+export function configurationHash({ options, views, theme }: Configuration): string {
+  const { hueAngle, chromaValue, numSwatches, selectedAngles } = options;
+  const angles = activeAngles(selectedAngles);
+  const fields = new URLSearchParams();
+  if (hueAngle !== defaults.options.hueAngle) fields.set("hue", String(hueAngle));
+  if (chromaValue !== defaults.options.chromaValue) fields.set("chroma", String(chromaValue));
+  if (numSwatches !== defaults.options.numSwatches) fields.set("swatches", String(numSwatches));
+  if (angles.length) fields.set("angles", angles.join(","));
+
+  const offsets = [0, ...angles];
+  const grid = offsets.filter(angle => views[angle]?.grid);
+  const text = offsets.filter(angle => views[angle]?.showText);
+  const shades = offsets.flatMap(angle => {
+    const level = views[angle]?.level ?? defaultView.level;
+    return level === defaultView.level ? [] : [angle + ":" + level];
+  });
+  if (grid.length) fields.set("grid", grid.join(","));
+  if (text.length) fields.set("text", text.join(","));
+  if (shades.length) fields.set("shades", shades.join(","));
+  if (theme) fields.set("theme", theme);
+  const hash = fields.toString().replaceAll("%2C", ",").replaceAll("%3A", ":");
+  return hash ? "#" + hash : "";
+}
+
+export function parseConfiguration(hash: string): Configuration {
+  const fields = new URLSearchParams(hash.replace(/^#/, ""));
+  const list = (key: string) => new Set(fields.get(key)?.split(","));
+  function number(key: string, min: number, max: number, fallback: number) {
+    const raw = fields.get(key);
+    if (!raw || !/^\d+(?:\.\d+)?$/.test(raw)) return fallback;
+    const value = Number(raw);
+    if (value < min || value > max) return fallback;
+    return key === "chroma" ? Number(value.toFixed(2)) : Math.round(value);
+  }
+
+  // Only accept known rotations, once each, in the same order as the controls.
+  const angles = list("angles");
+  const selectedAngles: HarmonySelection = {};
+  for (const { type, angle } of harmonyOptions) {
+    if (angles.has(String(angle))) {
+      selectedAngles[type] = [...(selectedAngles[type] ?? []), angle];
+    }
+  }
+
+  const grid = list("grid");
+  const text = list("text");
+  const shades = new Map<number, number>();
+  for (const pair of list("shades")) {
+    const match = /^(-?\d{1,3}):(\d{1,4})$/.exec(pair);
+    if (match && Number(match[2]) <= 1000) shades.set(Number(match[1]), Number(match[2]));
+  }
+  const views: Configuration["views"] = {};
+  for (const angle of [0, ...activeAngles(selectedAngles)]) {
+    const level = shades.get(angle) ?? defaultView.level;
+    const isGrid = grid.has(String(angle));
+    const showText = text.has(String(angle));
+    if (level !== defaultView.level || isGrid || showText) {
+      views[angle] = { level, grid: isGrid, showText };
+    }
+  }
+  const theme = fields.get("theme");
+  return {
+    options: {
+      hueAngle: number("hue", 0, 360, defaults.options.hueAngle),
+      chromaValue: number("chroma", 0, 0.3, defaults.options.chromaValue),
+      numSwatches: number("swatches", 3, 41, defaults.options.numSwatches),
+      selectedAngles,
+    },
+    views,
+    ...(theme === "light" || theme === "dark" ? { theme } : {}),
+  };
+}

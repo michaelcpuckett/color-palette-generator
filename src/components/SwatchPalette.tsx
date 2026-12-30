@@ -1,8 +1,9 @@
 "use client";
 
 import Color from "colorjs.io";
-import { useRef, useState, type KeyboardEvent } from "react";
-import { swatchProperties } from "@/palette";
+import { memo, useRef, type KeyboardEvent } from "react";
+import { signedOffset, swatchProperties } from "@/palette";
+import type { PaletteView } from "@/configuration";
 import type { ColorPair, ISwatchPalette } from "@/types";
 import { CopyButton, Icon } from "./Controls";
 import styles from "./SwatchPalette.module.css";
@@ -12,14 +13,15 @@ function contrast(pair: ColorPair) {
   return <>{ratio.toFixed(2)}:1 <span className={styles.grade}>{ratio >= 7 ? "AAA" : "AA"}</span></>;
 }
 
-export function SwatchPalette({ swatchPalette, hue }: {
+export const SwatchPalette = memo(function SwatchPalette({ swatchPalette, hue, view, onChange }: {
   swatchPalette: ISwatchPalette;
   hue: number;
+  view: PaletteView;
+  onChange: (angle: number, view: PaletteView) => void;
 }) {
   const { label, cssIdentifier, swatches } = swatchPalette;
-  const [level, setLevel] = useState(500);
-  const [grid, setGrid] = useState(false);
-  const [showText, setShowText] = useState(false);
+  const { level, grid, showText } = view;
+  const angle = signedOffset(swatchPalette.angleOffset);
   const ramp = useRef<HTMLDivElement>(null);
   const last = swatches.length - 1;
   const index = Math.round(level * last / 1000);
@@ -30,7 +32,7 @@ export function SwatchPalette({ swatchPalette, hue }: {
 
   function move(to: number, focus = false) {
     const next = Math.min(last, Math.max(0, to));
-    setLevel(swatches[next].level);
+    if (level !== swatches[next].level) onChange(angle, { ...view, level: swatches[next].level });
     if (focus) (ramp.current?.children[next] as HTMLButtonElement)?.focus();
   }
 
@@ -54,13 +56,14 @@ export function SwatchPalette({ swatchPalette, hue }: {
       <div className={styles.header}>
         <h2>{label} <span>{swatchPalette.angleOffset ? "→ " : ""}{hue}°</span></h2>
         <button className={styles.letters} type="button" aria-pressed={showText}
-          onClick={() => setShowText(!showText)} aria-label="Text preview" title="Text preview">
+          onClick={() => onChange(angle, { ...view, showText: !showText })}
+          aria-label="Text preview" title="Text preview">
           Aa
         </button>
         <div className="segment" role="group" aria-label="Swatch layout">
-          <button type="button" onClick={() => setGrid(false)} aria-pressed={!grid}
+          <button type="button" onClick={() => onChange(angle, { ...view, grid: false })} aria-pressed={!grid}
             aria-label="Strip view" title="Strip view"><Icon name="strip" size={16} /><span>Strip</span></button>
-          <button type="button" onClick={() => setGrid(true)} aria-pressed={grid}
+          <button type="button" onClick={() => onChange(angle, { ...view, grid: true })} aria-pressed={grid}
             aria-label="Grid view" title="Grid view"><Icon name="grid" size={16} /><span>Grid</span></button>
         </div>
       </div>
@@ -140,4 +143,4 @@ export function SwatchPalette({ swatchPalette, hue }: {
       </div>
     </section>
   );
-}
+});

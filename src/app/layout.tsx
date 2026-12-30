@@ -16,7 +16,8 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: `
           try {
-            const mode = localStorage.getItem("palette-theme");
+            const theme = new URLSearchParams(location.hash.slice(1)).get("theme");
+            const mode = theme === "light" || theme === "dark" ? theme : localStorage.getItem("palette-theme");
             if (mode === "light" || mode === "dark") document.documentElement.dataset.theme = mode;
           } catch {}
         ` }} />

@@ -36,7 +36,7 @@ const harmonies: Record<number, Harmony[]> = {
 };
 
 // Use signed offsets for the controls so selections survive a change of base hue.
-function signedOffset(offset: number) {
+export function signedOffset(offset: number) {
   return offset > 180 ? offset - 360 : offset;
 }
 

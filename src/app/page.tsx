@@ -1,19 +1,13 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { ColorPickerForm } from "@/components/ColorPickerForm";
 import { CopyButton, Icon, ThemeToggle } from "@/components/Controls";
 import { SwatchPalette } from "@/components/SwatchPalette";
-import { generatePalettes, paletteCss, paletteDisplayOrder, rotatedHue } from "@/palette";
-import type { HarmonySelection } from "@/types";
+import { generatePalettes, paletteCss, paletteDisplayOrder, rotatedHue, signedOffset } from "@/palette";
+import { defaults, defaultView, withOptions, type PaletteView } from "@/configuration";
+import { useConfiguration } from "./useConfiguration";
 import styles from "./page.module.css";
-
-const defaults = {
-  hueAngle: 0,
-  chromaValue: 0.15,
-  numSwatches: 11,
-  selectedAngles: {} as HarmonySelection,
-};
 
 function About() {
   return (
@@ -21,6 +15,8 @@ function About() {
       <p>Choose a hue and a maximum chroma. Each palette has evenly spaced
         OKLCH lightness steps from 98% to 10%. The generator keeps hue and
         lightness fixed and reduces chroma only as needed for each display gamut.</p>
+      <p>Bookmark this page or use Copy link to reopen your settings, selected
+        shades and palette layouts. Reset clears the settings from the URL.</p>
       <h3>Color harmonies</h3>
       <p>Harmonies rotate the primary hue. Analogous colors sit at ±30° and
         ±60°, triadic at ±120°, split complementary at ±150° and complementary
@@ -55,8 +51,11 @@ function downloadCss(css: string) {
 }
 
 export default function Home() {
-  const [options, setOptions] = useState(defaults);
-  const [resetCount, setResetCount] = useState(0);
+  const { config, update, link } = useConfiguration();
+  const { options, views, theme } = config;
+  const changeView = useCallback((angle: number, view: PaletteView) => {
+    update(previous => ({ ...previous, views: { ...previous.views, [angle]: view } }));
+  }, [update]);
   const [panel, setPanel] = useState<"about" | "export" | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const palettes = useMemo(() => generatePalettes(options).sort(paletteDisplayOrder), [options]);
@@ -82,10 +81,13 @@ export default function Home() {
             </svg>
             OKLCH
           </div>
+          <CopyButton className={`quiet ${styles.link}`} value={link} label="Copy link" icon="link">
+            <span>Copy link</span>
+          </CopyButton>
           <button className="quiet" onClick={() => openPanel("about")}>
             <Icon name="info" size={16} />About
           </button>
-          <ThemeToggle />
+          <ThemeToggle theme={theme} onChange={mode => update(previous => ({ ...previous, theme: mode }))} />
         </div>
         <div className={styles.intro}>
           <div>
@@ -93,10 +95,7 @@ export default function Home() {
             <p>Create harmonious color scales and export them as CSS variables.</p>
           </div>
           <div className={styles.actions}>
-            <button className="quiet" onClick={() => {
-              setOptions(defaults);
-              setResetCount(count => count + 1);
-            }}>
+            <button className="quiet" onClick={() => update(() => defaults)}>
               <Icon name="reset" size={17} />Reset
             </button>
             <button className="solid" onClick={() => openPanel("export")}>
@@ -106,10 +105,11 @@ export default function Home() {
         </div>
       </header>
 
-      <ColorPickerForm options={options} onChange={setOptions} />
-      <div className={styles.palettes} key={resetCount}>
+      <ColorPickerForm options={options} onChange={next => update(previous => withOptions(previous, next))} />
+      <div className={styles.palettes}>
         {palettes.map(palette => (
           <SwatchPalette key={palette.angleOffset} swatchPalette={palette}
+            view={views[signedOffset(palette.angleOffset)] ?? defaultView} onChange={changeView}
             hue={rotatedHue(options.hueAngle, palette.angleOffset)} />
         ))}
       </div>

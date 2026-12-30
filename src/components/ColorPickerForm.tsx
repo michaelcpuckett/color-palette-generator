@@ -2,16 +2,10 @@
 
 import { useState, type CSSProperties } from "react";
 import { formatOffset, harmonyOptions, previewSwatch, rotatedHue, toggleHarmony } from "@/palette";
-import type { HarmonySelection, HarmonyType } from "@/types";
+import type { GeneratorOptions } from "@/configuration";
+import type { HarmonyType } from "@/types";
 import { Icon } from "./Controls";
 import styles from "./ColorPickerForm.module.css";
-
-type Options = {
-  hueAngle: number;
-  chromaValue: number;
-  numSwatches: number;
-  selectedAngles: HarmonySelection;
-};
 
 function Slider({ name, label, value, min, max, step = 1, track, onChange }: {
   name: string;
@@ -64,8 +58,8 @@ const hueGradient = "linear-gradient(to right, " +
   Array.from({length: 25}, (_, i) => `oklch(72% 0.19 ${i * 15})`).join(",") + ")";
 
 export function ColorPickerForm({ options, onChange }: {
-  options: Options;
-  onChange: (options: Options) => void;
+  options: GeneratorOptions;
+  onChange: (options: GeneratorOptions) => void;
 }) {
   const { hueAngle, chromaValue, numSwatches, selectedAngles } = options;
   const percent = ((numSwatches - 3) / 38) * 100;

@@ -10,6 +10,8 @@
   align-items: center;
 }
 .topbar { gap: 16px; }
+.link { flex-direction: row-reverse; }
+.link > [role="status"]:not(:empty) { top: calc(100% + 4px); bottom: auto; }
 .brand {
   gap: 9px;
   margin-right: auto;
@@ -78,6 +80,11 @@
   .intro .actions { flex-direction: row-reverse; gap: 8px; }
   .topbar { gap: 8px; }
   .palettes { gap: 14px; margin-top: 14px; }
+}
+@media (max-width: 480px) {
+  .link > span:first-child { display: none; }
+  .topbar { gap: 4px; }
+  .topbar button { padding-inline: 6px; }
 }
 @media (max-width: 430px) {
   .actions button { font-size: .825rem; padding: 0 9px; }
