@@ -9,21 +9,62 @@ import { defaults, defaultView, withOptions, type PaletteView } from "@/configur
 import { useConfiguration } from "./useConfiguration";
 import styles from "./page.module.css";
 
-function About() {
+function About({ hue }: { hue: number }) {
+  function sample(offsets: number[], lightness: number[] = []) {
+    return (
+      <span className={styles.sample} aria-hidden="true">
+        {offsets.map((offset, index) => (
+          <span key={index} style={{
+            background: `oklch(${lightness[index] ?? 65}% 0.14 ${rotatedHue(hue, offset)})`,
+          }} />
+        ))}
+      </span>
+    );
+  }
+
   return (
     <div className={styles.about}>
-      <p>Choose a hue and a maximum chroma. Each palette has evenly spaced
-        OKLCH lightness steps from 98% to 10%. The generator keeps hue and
+      <p>Choose a hue and a maximum chroma. Each palette uses evenly spaced
+        OKLCH lightness steps. The generator keeps hue and
         lightness fixed and reduces chroma only as needed for each display gamut.</p>
+      <p>Standard gives you nine shades from 100 to 900. Fine adds a shade
+        between each pair, plus 50 and 950. Shared shades keep the same
+        colors in both scales.</p>
       <p>Bookmark this page or use Copy link to reopen your settings, selected
         shades and palette layouts. Reset clears the settings from the URL.</p>
       <h3>Color harmonies</h3>
-      <p>Harmonies rotate the primary hue. Analogous colors sit at ±30° and
-        ±60°, triadic at ±120°, split complementary at ±150° and complementary
-        at 180°. For a full square tetradic palette, select both Tetradic
-        angles (−90° and +90°) and Complementary (180°).
-        Select each angle separately to add it to the preview and CSS export.
-        The arrow points from the rotation to the resulting hue.</p>
+      <p>The wheel shows your base hue at the top. Select individual sections
+        or use the buttons below the wheel to add a whole harmony. Press a
+        dashed button to complete a partial harmony or a filled button to
+        remove it.</p>
+      <dl className={styles.guide}>
+        <dt>Monochromatic {sample([0, 0, 0], [85, 65, 45])}</dt>
+        <dd>Keep just the base hue for a quiet, cohesive palette. Try a pale
+          shade for the background and a dark shade for text.</dd>
+        <dt>Analogous {sample([-60, -30, 0, 30, 60])}</dt>
+        <dd>Neighboring hues blend smoothly in gradients. Choose Close (±30°)
+          for a subtle shift or Far (±60°) for more variety.</dd>
+        <dt>Complementary {sample([0, 180])}</dt>
+        <dd>Hues 180° apart make bold accents. Pair Base with 180°, or try
+          +30° with −150°. Let one dominate and use the other for highlights.</dd>
+        <dt>Split complementary {sample([0, 150, -150])}</dt>
+        <dd>Pair Base with the neighbors of its opposite (±150°). Try one
+          accent for headings and the other for illustrations.</dd>
+        <dt>Triadic {sample([0, 120, -120])}</dt>
+        <dd>Base and ±120° give you three evenly spaced hues. Try them for
+          a lively illustration or a chart with three series.</dd>
+        <dt>Tetradic {sample([0, 90, 180, -90])}</dt>
+        <dd>Base, ±90° and 180° form a square. Give one hue the most space
+          so the other three can stand out in small doses. Selecting either
+          −90° or +90° starts the dashed highlight.</dd>
+      </dl>
+      <h3>Practical tips</h3>
+      <p><strong>Check lightness as well as hue.</strong> Opposite hues can
+        look equally light, making text hard to read. Try moving one shade
+        lighter or darker and check the contrast ratio for your text and background.</p>
+      <p><strong>Try the 60–30–10 rule.</strong> As a starting point, use
+        roughly 60% of the space for a dominant color, 30% for a secondary
+        color and 10% for accents such as buttons or links.</p>
       <h3>Inspect a swatch</h3>
       <p>Select any shade or use the arrow keys to move along the palette.
         Grid view shows every shade number. Select a color value to copy it.</p>
@@ -126,7 +167,7 @@ export default function Home() {
               <Icon name="close" size={21} />
             </button>
           </div>
-          {panel === "about" && <About />}
+          {panel === "about" && <About hue={options.hueAngle} />}
           {panel === "export" && (
             <>
               <p>Paste these variables into your stylesheet. They use sRGB hex

@@ -24,7 +24,7 @@ export const SwatchPalette = memo(function SwatchPalette({ swatchPalette, hue, v
   const angle = signedOffset(swatchPalette.angleOffset);
   const ramp = useRef<HTMLDivElement>(null);
   const last = swatches.length - 1;
-  const index = Math.round(level * last / 1000);
+  const index = swatches.findIndex(swatch => swatch.level === level);
   const selected = swatches[index];
   const { background, text } = swatchProperties(cssIdentifier, selected.level);
   const hex = selected.srgb.background.toUpperCase();
@@ -76,9 +76,6 @@ export const SwatchPalette = memo(function SwatchPalette({ swatchPalette, hue, v
         }}>
         {swatches.map(({ level, srgb }, i) => {
           const props = swatchProperties(cssIdentifier, level);
-          // When columns get narrow, keep evenly distributed reference labels.
-          const tick = (divisions: number) =>
-            Math.round(Math.round(i / last * divisions) * last / divisions) === i;
           return (
             <button type="button" key={level} role="radio" aria-checked={index === i}
               aria-label={`Shade ${level}, ${srgb.background}`}
@@ -101,8 +98,8 @@ export const SwatchPalette = memo(function SwatchPalette({ swatchPalette, hue, v
                 {showText ? <b>Aa</b> : i === index && <Icon name="check" size={21} />}
               </span>
               <span className={styles.level}
-                data-medium={tick(Math.min(10, Math.floor(last / 2)))}
-                data-sparse={tick(Math.min(4, Math.max(1, Math.floor(last / 3))))}>
+                data-medium={swatches.length === 9 ? i % 2 === 0 : level % 100 === 0}
+                data-sparse={i === 0 || i === last || level % 250 === 0}>
                 {level}
               </span>
             </button>

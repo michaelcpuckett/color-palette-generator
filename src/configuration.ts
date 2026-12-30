@@ -1,10 +1,10 @@
-import { harmonyOptions } from "./palette.ts";
+import { harmonyOptions, nearestShade, type ShadeScale } from "./palette.ts";
 import type { HarmonySelection } from "./types";
 
 export type GeneratorOptions = {
   hueAngle: number;
   chromaValue: number;
-  numSwatches: number;
+  scale: ShadeScale;
   selectedAngles: HarmonySelection;
 };
 
@@ -19,7 +19,7 @@ export type Configuration = {
 
 export const defaultView: PaletteView = { level: 500, grid: false, showText: false };
 export const defaults: Configuration = {
-  options: { hueAngle: 0, chromaValue: 0.15, numSwatches: 11, selectedAngles: {} },
+  options: { hueAngle: 0, chromaValue: 0.15, scale: "standard", selectedAngles: {} },
   views: {},
 };
 
@@ -30,22 +30,25 @@ function activeAngles(selection: HarmonySelection) {
 }
 
 export function withOptions(config: Configuration, options: GeneratorOptions): Configuration {
-  if (options.selectedAngles === config.options.selectedAngles) return { ...config, options };
+  if (options.selectedAngles === config.options.selectedAngles && options.scale === config.options.scale) {
+    return { ...config, options };
+  }
   // Removing a palette also removes its inspector settings from the bookmark.
   const views: Configuration["views"] = {};
   for (const angle of [0, ...activeAngles(options.selectedAngles)]) {
-    if (config.views[angle]) views[angle] = config.views[angle];
+    const view = config.views[angle];
+    if (view) views[angle] = { ...view, level: nearestShade(view.level, options.scale) };
   }
   return { ...config, options, views };
 }
 
 export function configurationHash({ options, views, theme }: Configuration): string {
-  const { hueAngle, chromaValue, numSwatches, selectedAngles } = options;
+  const { hueAngle, chromaValue, scale, selectedAngles } = options;
   const angles = activeAngles(selectedAngles);
   const fields = new URLSearchParams();
   if (hueAngle !== defaults.options.hueAngle) fields.set("hue", String(hueAngle));
   if (chromaValue !== defaults.options.chromaValue) fields.set("chroma", String(chromaValue));
-  if (numSwatches !== defaults.options.numSwatches) fields.set("swatches", String(numSwatches));
+  if (scale !== defaults.options.scale) fields.set("scale", scale);
   if (angles.length) fields.set("angles", angles.join(","));
 
   const offsets = [0, ...angles];
@@ -83,6 +86,9 @@ export function parseConfiguration(hash: string): Configuration {
     }
   }
 
+  // Map old slider bookmarks to the closer of 9 and 19 shades, preferring Standard on ties.
+  const fine = fields.has("scale") ? fields.get("scale") === "fine" : number("swatches", 3, 41, 9) > 14;
+  const scale = fine ? "fine" : "standard";
   const grid = list("grid");
   const text = list("text");
   const shades = new Map<number, number>();
@@ -92,7 +98,7 @@ export function parseConfiguration(hash: string): Configuration {
   }
   const views: Configuration["views"] = {};
   for (const angle of [0, ...activeAngles(selectedAngles)]) {
-    const level = shades.get(angle) ?? defaultView.level;
+    const level = nearestShade(shades.get(angle) ?? defaultView.level, scale);
     const isGrid = grid.has(String(angle));
     const showText = text.has(String(angle));
     if (level !== defaultView.level || isGrid || showText) {
@@ -104,7 +110,7 @@ export function parseConfiguration(hash: string): Configuration {
     options: {
       hueAngle: number("hue", 0, 360, defaults.options.hueAngle),
       chromaValue: number("chroma", 0, 0.3, defaults.options.chromaValue),
-      numSwatches: number("swatches", 3, 41, defaults.options.numSwatches),
+      scale,
       selectedAngles,
     },
     views,

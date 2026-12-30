@@ -3,13 +3,23 @@ import type {
   ColorPair, HarmonySelection, HarmonyType, IHarmonyType, ISwatchPalette, Swatch,
 } from "./types";
 
+export const shadeSteps = { standard: 100, fine: 50 } as const;
+export type ShadeScale = keyof typeof shadeSteps;
+
+export function nearestShade(level: number, scale: ShadeScale) {
+  const step = shadeSteps[scale];
+  return Math.min(1000 - step, Math.max(step, Math.round(level / step) * step));
+}
+
 type PaletteOptions = {
   hueAngle: number;
   chromaValue: number;
-  numSwatches: number;
   enabledHarmonyTypes?: readonly IHarmonyType[];
   selectedAngles?: HarmonySelection;
-};
+} & (
+  | { scale?: ShadeScale; numSwatches?: never }
+  | { numSwatches: number; scale?: never }
+);
 
 type Harmony = {
   type: IHarmonyType;
@@ -82,6 +92,37 @@ export function toggleHarmony(
   };
 }
 
+// Use the wheel's canonical roles so Tetradic and Complementary share one 180° selection.
+export const harmonyPresets = [
+  { label: "Analogous (Close)", angles: [-30, 30] },
+  { label: "Analogous (Far)", angles: [-60, 60] },
+  { label: names.triadic, angles: [-120, 120] },
+  { label: names.tetradic, angles: [-90, 90, 180] },
+  { label: names.split, angles: [-150, 150] },
+  { label: names.complementary, angles: [180] },
+].map(({ label, angles }) => ({
+  label,
+  members: harmonyOptions.filter(({ angle }) => angles.includes(angle)),
+}));
+
+type HarmonyPreset = (typeof harmonyPresets)[number];
+
+export function presetState(selection: HarmonySelection, { members }: HarmonyPreset) {
+  const active = members.filter(({ type, angle }) => selection[type]?.includes(angle));
+  if (active.length === members.length) return true;
+  // The shared 180° completes Tetradic, but only a quarter turn starts it.
+  return active.some(({ type }) => type !== "complementary") ? "mixed" : false;
+}
+
+export function togglePreset(selection: HarmonySelection, preset: HarmonyPreset) {
+  const remove = presetState(selection, preset) === true;
+  let next = selection;
+  for (const { type, angle } of preset.members) {
+    if (remove || !selection[type]?.includes(angle)) next = toggleHarmony(next, type, angle);
+  }
+  return next;
+}
+
 const white = new Color("#fff");
 const black = new Color("#000");
 const minLightness = 0.1;
@@ -147,11 +188,13 @@ export function makeSwatch(
 export function generatePalettes({
   hueAngle,
   chromaValue,
+  scale = "standard",
   numSwatches,
   enabledHarmonyTypes = [],
   selectedAngles = {},
 }: PaletteOptions): ISwatchPalette[] {
-  if (!Number.isInteger(numSwatches) || numSwatches < 2 || numSwatches > 1001) {
+  if (numSwatches !== undefined &&
+      (!Number.isInteger(numSwatches) || numSwatches < 2 || numSwatches > 1001)) {
     throw new RangeError("The 0–1000 scale needs between 2 and 1001 swatches.");
   }
   if (!Number.isFinite(hueAngle)) {
@@ -161,7 +204,10 @@ export function generatePalettes({
     throw new RangeError("Chroma must be finite and nonnegative.");
   }
 
-  const intervals = numSwatches - 1;
+  // Both scales use the same lightness ramp, excluding its 0 and 1000 endpoints.
+  // Explicit sample counts still cover the full ramp for the gamut comparison tool.
+  const intervals = numSwatches === undefined ? 1000 / shadeSteps[scale] : numSwatches - 1;
+  const first = numSwatches === undefined ? 1 : 0;
   const step = (maxLightness - minLightness) / intervals;
   const palettes: ISwatchPalette[] = [];
 
@@ -176,7 +222,8 @@ export function generatePalettes({
     if (!active.length) continue;
 
     const hue = rotatedHue(hueAngle, angleOffset);
-    const swatches = Array.from({ length: numSwatches }, (_, i) => {
+    const swatches = Array.from({ length: numSwatches ?? intervals - 1 }, (_, index) => {
+      const i = first + index;
       const level = Math.round((i * 1000) / intervals);
       const lightness = minLightness + (intervals - i) * step;
       return makeSwatch(level, lightness, chromaValue, hue);
@@ -229,6 +276,9 @@ export function paletteCss(palettes: ISwatchPalette[]): string {
   }
 
   return `:root {
+  --white: #fff;
+  --black: #000;
+
 ${fallback.join("\n")}
 }
 

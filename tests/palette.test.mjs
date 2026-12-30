@@ -15,7 +15,22 @@ const offsets = {
   triadic: [120, 240],
 };
 
-test("all slider counts span 0 to 1000 with evenly rounded labels", () => {
+test("Fine adds half steps without changing Standard shades or exporting endpoints", () => {
+  const options = { hueAngle: 210, chromaValue: 0.23, selectedAngles: { complementary: [180] } };
+  const standard = generatePalettes(options);
+  const fine = generatePalettes({ ...options, scale: "fine" });
+  for (const [i, palette] of standard.entries()) {
+    assert.deepEqual(palette.swatches.map(s => s.level), [100, 200, 300, 400, 500, 600, 700, 800, 900]);
+    assert.deepEqual(fine[i].swatches.map(s => s.level), Array.from({ length: 19 }, (_, n) => 50 * (n + 1)));
+    assert.deepEqual(fine[i].swatches.filter(s => s.level % 100 === 0), palette.swatches);
+    assert.deepEqual(palette.swatches[4], previewSwatch(options.chromaValue, rotatedHue(options.hueAngle, palette.angleOffset)));
+  }
+  assert.doesNotMatch(paletteCss(standard), /--(?:0|50|150|950|1000):/);
+  assert.match(paletteCss(fine), /--swatch--complementary--150:/);
+  assert.doesNotMatch(paletteCss(fine), /--(?:0|1000):/);
+});
+
+test("explicit gamut sample counts span 0 to 1000 with evenly rounded labels", () => {
   for (let numSwatches = 3; numSwatches <= 41; numSwatches++) {
     const [palette] = generatePalettes({ ...defaults, numSwatches });
     const levels = palette.swatches.map(({ level }) => level);
@@ -184,6 +199,17 @@ test("text contrast is evaluated after mapping and rounding in each gamut", () =
         assert.ok(ratio >= color.contrastWCAG21(text === "#fff" ? "#000" : "#fff"));
       }
     }
+  }
+});
+
+test("CSS defines white and black once for all harmonies and gamuts", () => {
+  for (const scale of ["standard", "fine"]) {
+    const css = paletteCss(generatePalettes({
+      hueAngle: 210, chromaValue: 0.15, scale, selectedAngles: { complementary: [180] },
+    }));
+    assert.match(css, /^:root \{\s*--white: #fff;\s*--black: #000;/);
+    assert.equal(css.match(/--white:/g).length, 1);
+    assert.equal(css.match(/--black:/g).length, 1);
   }
 });
 

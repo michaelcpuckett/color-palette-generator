@@ -1,7 +1,12 @@
+.settings {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1.4fr minmax(17rem, 1fr);
+  gap: 20px clamp(24px, 5vw, 64px);
+}
 .sliders {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(24px, 4vw, 52px);
+  gap: 22px;
 }
 .control {
   display: grid;
@@ -9,11 +14,27 @@
   grid-template-columns: 1fr auto;
   row-gap: 11px;
 }
-.control label, .harmonies h2 {
+.control label, .scale {
   font-size: .925rem;
   font-weight: 600;
   letter-spacing: -.012em;
 }
+.scale {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.range {
+  display: block;
+  margin-top: 2px;
+  font-size: .8125rem;
+  font-weight: 450;
+  color: var(--muted);
+  letter-spacing: normal;
+}
+.scale button { min-width: 76px; }
 .number {
   display: flex;
   align-items: center;
@@ -83,74 +104,130 @@
   border-radius: 100%;
   box-shadow: 0 1px 4px #151b1733, 0 0 0 1px #ffffffaa;
 }
-.harmonies {
-  margin-top: 16px;
-  padding-top: 17px;
-  border-top: 1px solid var(--line);
+.wheel {
+  position: relative;
+  justify-self: center;
+  width: min(100%, 18rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
 }
-.angles {
-  margin-top: 13px;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+.slice, .slice::before {
+  --inset-edge: 1px;
+  clip-path: polygon(var(--inset-edge) 0, calc(100% - var(--inset-edge)) 0,
+    calc(75% - var(--inset-edge)) 100%, calc(25% + var(--inset-edge)) 100%);
 }
-.angles button {
+.slice {
+  /* A 30° sector from half radius to the rim. The hub and rim round the ends. */
+  --slice-color: var(--preview);
+  position: absolute;
+  width: calc(100% * tan(15deg));
+  height: 25%;
+  top: 0;
+  left: 50%;
+  transform-origin: 50% 200%;
+  transform: translateX(-50%) rotate(var(--angle));
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 2px 11px;
+  place-items: center;
+  border-radius: 0;
+  background: var(--slice-color);
+  color: var(--preview-text);
+  font: 600 .8125rem/1 var(--mono);
+}
+.slice > span {
+  transform: rotate(calc(-1 * var(--angle)));
+  display: grid;
+  place-items: center;
+}
+.slice svg { stroke-width: 3; }
+.wheel:not(:has(:focus-visible)) button.slice:hover,
+button.slice:focus-visible {
+  outline: none;
+  background: white;
+}
+.wheel:not(:has(:focus-visible)) button.slice:hover::before,
+button.slice:focus-visible::before {
+  /* Inset the fill along both spokes and both arcs, keeping the hit area fixed. */
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--slice-color);
+  --inset-edge: 4px;
+  mask: radial-gradient(circle farthest-side at 50% 200%,
+    transparent calc(54% + 2px), black calc(54% + 3px),
+    black calc(100% - 3px), transparent calc(100% - 2px));
+}
+.hub {
+  position: absolute;
+  z-index: 3;
+  inset: 23%;
+  padding-inline: 5%;
+  border-radius: 50%;
+  display: grid;
   align-content: center;
-  text-align: left;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  font-size: .85rem;
-  font-weight: 560;
+  text-align: center;
+  gap: 6px;
+  line-height: 1.2;
+  background: var(--card);
 }
-.angles button:hover { background: var(--subtle); border-color: var(--muted); }
-.angles button[aria-pressed=true] {
+.hub strong { font-size: .9375rem; font-weight: 600; }
+.hub span { color: var(--muted); font-size: .875rem; }
+.presets {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(6, auto);
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.presets button {
+  border: 1px solid var(--line);
+  border-radius: 30px;
+  min-height: 42px;
+  padding: 7px 10px;
+  gap: 7px;
+  font-size: .875rem;
+  font-weight: 500;
+}
+.presets button[aria-pressed=mixed] {
+  background: var(--subtle);
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--muted) 65%, var(--line));
+}
+.presets button:hover { border-color: var(--ink); }
+.presets button[aria-pressed=true] {
   background: var(--ink);
   color: var(--card);
   border-color: var(--ink);
 }
-.result {
-  color: var(--muted);
-  font: 450 .78rem/1.3 var(--mono);
-  white-space: nowrap;
-}
-.angles button[aria-pressed=true] .result { color: inherit; }
-.dot {
-  grid-row: span 2;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--preview);
-  color: var(--preview-text);
-}
-.dot svg { stroke-width: 2.75; }
 @media (color-gamut: p3) {
   @supports (color: oklch(50% 0 0)) {
-    .dot { background: var(--preview-p3); color: var(--preview-text-p3); }
+    .slice { --slice-color: var(--preview-p3); color: var(--preview-text-p3); }
   }
 }
-@media (max-width: 960px) {
-  .angles button { font-size: .8125rem; padding: 8px; column-gap: 7px; }
-  .dot { width: 24px; height: 24px; }
-}
-@media (max-width: 830px) {
-  .angles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 1050px) {
+  .presets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {
-  .sliders { grid-template-columns: 1fr; gap: 14px; }
+  .settings { grid-template-columns: 1fr; gap: 20px; }
+  .presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .presets button { justify-content: flex-start; text-align: left; padding-inline: 12px; }
+  .sliders { gap: 14px; }
   .control { grid-template-columns: 76px 1fr 59px; gap: 10px; }
   .number { grid-column: 3; width: 100%; }
   .control input[type="range"] { grid-area: 1 / 2; }
-  .control label, .harmonies h2 { font-size: .88rem; }
+  .control label, .scale { font-size: .88rem; }
 }
-@media (max-width: 380px) {
-  .angles { gap: 6px; }
-  .angles button { padding: 7px 5px; column-gap: 5px; font-size: .75rem; }
-  .result { font-size: .6875rem; }
-  .dot { width: 20px; height: 20px; }
+@media (max-width: 430px) {
+  .scale button { min-width: 0; }
+  .presets button { font-size: .8125rem; gap: 5px; padding-inline: 8px; }
+}
+@media (max-width: 370px) {
+  .presets button {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    border-radius: 14px;
+  }
 }

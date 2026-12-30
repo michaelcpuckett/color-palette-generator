@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
-import { formatOffset, harmonyOptions, previewSwatch, rotatedHue, toggleHarmony } from "@/palette";
+import { useMemo, useState, type CSSProperties } from "react";
+import {
+  formatOffset, harmonyOptions, harmonyPresets, presetState, previewSwatch,
+  rotatedHue, shadeSteps, toggleHarmony, togglePreset,
+} from "@/palette";
 import type { GeneratorOptions } from "@/configuration";
-import type { HarmonyType } from "@/types";
 import { Icon } from "./Controls";
 import styles from "./ColorPickerForm.module.css";
 
@@ -57,19 +59,100 @@ function Slider({ name, label, value, min, max, step = 1, track, onChange }: {
 const hueGradient = "linear-gradient(to right, " +
   Array.from({length: 25}, (_, i) => `oklch(72% 0.19 ${i * 15})`).join(",") + ")";
 
-export function ColorPickerForm({ options, onChange }: {
+type PickerProps = {
   options: GeneratorOptions;
   onChange: (options: GeneratorOptions) => void;
-}) {
-  const { hueAngle, chromaValue, numSwatches, selectedAngles } = options;
-  const percent = ((numSwatches - 3) / 38) * 100;
+};
 
-  function toggle(type: HarmonyType, angle: number) {
-    onChange({ ...options, selectedAngles: toggleHarmony(selectedAngles, type, angle) });
-  }
+// Match the tab order to the clockwise positions, starting next to Primary.
+const clockwise = [...harmonyOptions].sort((a, b) => rotatedHue(0, a.angle) - rotatedHue(0, b.angle));
+
+function HarmonyWheel({ options, onChange }: PickerProps) {
+  const { hueAngle, chromaValue, selectedAngles } = options;
+  const [hovered, setHovered] = useState<number>();
+  const [focused, setFocused] = useState<number>();
+  const preview = clockwise.find(({ angle }) => angle === (hovered ?? focused));
+
+  // Hover and focus only change the readout. Recompute gamut mapping on color edits.
+  const slices = useMemo(() => {
+    const styles: Record<number, CSSProperties> = {};
+    for (const { angle } of [{ angle: 0 }, ...clockwise]) {
+      const { srgb, p3 } = previewSwatch(chromaValue, rotatedHue(hueAngle, angle));
+      styles[angle] = {
+        "--angle": `${angle}deg`,
+        "--preview": srgb.background,
+        "--preview-text": srgb.text,
+        "--preview-p3": p3.background,
+        "--preview-text-p3": p3.text,
+      } as CSSProperties;
+    }
+    return styles;
+  }, [chromaValue, hueAngle]);
 
   return (
-    <section className="card" aria-label="Palette settings">
+    <div className={styles.wheel} role="group" aria-label="Harmonies">
+      <span className={styles.slice} style={slices[0]} title={`Primary, hue ${hueAngle}°`}>
+        <span>Base</span>
+      </span>
+      {clockwise.map(({ type, label, angle }) => {
+        const checked = selectedAngles[type]?.includes(angle) ?? false;
+        const offset = formatOffset(angle);
+        return (
+          <button key={angle} type="button" className={styles.slice} style={slices[angle]}
+            aria-pressed={checked} aria-label={`${label} ${offset}, hue ${rotatedHue(hueAngle, angle)}°`}
+            onPointerMove={() => setHovered(angle)} onPointerLeave={() => setHovered(undefined)}
+            onFocus={() => {
+              setHovered(undefined);
+              setFocused(angle);
+            }}
+            onBlur={() => setFocused(undefined)}
+            onClick={() => onChange({ ...options, selectedAngles: toggleHarmony(selectedAngles, type, angle) })}>
+            <span>{checked ? <Icon name="check" size={22} /> : offset}</span>
+          </button>
+        );
+      })}
+      <div className={styles.hub} aria-hidden="true">
+        <strong>{preview?.label ?? "Harmonies"}</strong>
+        <span>{preview
+          ? `${formatOffset(preview.angle)} → ${rotatedHue(hueAngle, preview.angle)}°`
+          : "Select a color"}</span>
+      </div>
+    </div>
+  );
+}
+
+function HarmonyPresets({ options, onChange }: PickerProps) {
+  return (
+    <div className={styles.presets} role="group" aria-label="Harmony presets">
+      {harmonyPresets.map(preset => {
+        const angles = preset.members.map(({ angle }) => angle);
+        const description = preset.label + " · " + angles.map(formatOffset).join(", ");
+        return (
+          <button key={preset.label} type="button" title={description} aria-label={description}
+            aria-pressed={presetState(options.selectedAngles, preset)}
+            onClick={() => onChange({ ...options, selectedAngles: togglePreset(options.selectedAngles, preset) })}>
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" stroke="currentColor"
+                strokeWidth="1.3" fill="none" opacity=".5" />
+              {[0, ...angles].map(angle => (
+                <circle key={angle} cx="12" cy="3" r={angle ? 1.9 : 2.35}
+                  fill="currentColor" transform={`rotate(${angle} 12 12)`} />
+              ))}
+            </svg>
+            {preset.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function ColorPickerForm({ options, onChange }: PickerProps) {
+  const { hueAngle, chromaValue, scale } = options;
+  const step = shadeSteps[scale];
+
+  return (
+    <section className={`card ${styles.settings}`} aria-label="Palette settings">
       <div className={styles.sliders}>
         <Slider name="hueAngle" label="Hue" value={hueAngle} min={0} max={360}
           track={hueGradient} onChange={hueAngle => onChange({ ...options, hueAngle })} />
@@ -77,37 +160,23 @@ export function ColorPickerForm({ options, onChange }: {
           min={0} max={0.3} step={0.01}
           track={`linear-gradient(to right, oklch(75% 0 0), oklch(62% 0.30 ${hueAngle}))`}
           onChange={chromaValue => onChange({ ...options, chromaValue })} />
-        <Slider name="numSwatches" label="Swatches" value={numSwatches} min={3} max={41}
-          track={`linear-gradient(to right, var(--ink) ${percent}%, var(--track) ${percent}%)`}
-          onChange={numSwatches => onChange({ ...options, numSwatches })} />
-      </div>
-      <div className={styles.harmonies} role="group" aria-labelledby="harmonies">
-        <h2 id="harmonies">Harmonies</h2>
-        <div className={styles.angles}>
-          {harmonyOptions.map(({ type, label, angle }) => {
-            const hue = rotatedHue(hueAngle, angle);
-            const offset = formatOffset(angle);
-            const { srgb, p3 } = previewSwatch(chromaValue, hue);
-            const checked = selectedAngles[type]?.includes(angle) ?? false;
-            return (
-              <button key={type + angle} type="button" aria-pressed={checked}
-                aria-label={`${label} ${offset}, hue ${hue}°`}
-                onClick={() => toggle(type, angle)}>
-                <span className={styles.dot} aria-hidden="true" style={{
-                  "--preview": srgb.background,
-                  "--preview-text": srgb.text,
-                  "--preview-p3": p3.background,
-                  "--preview-text-p3": p3.text,
-                } as CSSProperties}>
-                  {checked && <Icon name="check" size={17} />}
-                </span>
-                <span>{label}</span>
-                <span className={styles.result}>{offset} → {hue}°</span>
-              </button>
-            );
-          })}
+        <div className={styles.scale}>
+          <div>
+            <span id="shade-scale">Shade scale</span>
+            <span className={styles.range} aria-live="polite">
+              {1000 / step - 1} shades · {step}–{1000 - step}
+            </span>
+          </div>
+          <div className="segment" role="group" aria-labelledby="shade-scale">
+            <button type="button" aria-pressed={scale === "standard"}
+              onClick={() => onChange({ ...options, scale: "standard" })}>Standard</button>
+            <button type="button" aria-pressed={scale === "fine"}
+              onClick={() => onChange({ ...options, scale: "fine" })}>Fine</button>
+          </div>
         </div>
       </div>
+      <HarmonyWheel options={options} onChange={onChange} />
+      <HarmonyPresets options={options} onChange={onChange} />
     </section>
   );
 }

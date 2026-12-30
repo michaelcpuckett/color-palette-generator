@@ -1,7 +1,65 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { configurationHash, defaults, parseConfiguration, withOptions } from "../src/configuration.ts";
-import { generatePalettes, harmonyOptions, paletteCss, toggleHarmony } from "../src/palette.ts";
+import {
+  generatePalettes, harmonyOptions, harmonyPresets, paletteCss, presetState, toggleHarmony, togglePreset,
+} from "../src/palette.ts";
+
+test("preset buttons round-trip through wheel angles and can clear the same set", () => {
+  const expected = {
+    "Analogous (Close)": "-30,30",
+    "Analogous (Far)": "-60,60",
+    Triadic: "-120,120",
+    Tetradic: "-90,90,180",
+    "Split complementary": "-150,150",
+    Complementary: "180",
+  };
+  assert.equal(harmonyPresets.length, Object.keys(expected).length);
+  for (const preset of harmonyPresets) {
+    assert.equal(presetState({}, preset), false);
+    const selectedAngles = togglePreset({}, preset);
+    const hash = configurationHash({ ...defaults, options: { ...defaults.options, selectedAngles } });
+    assert.equal(hash, "#angles=" + expected[preset.label]);
+    const restored = parseConfiguration(hash).options.selectedAngles;
+    assert.equal(presetState(restored, preset), true);
+    const removed = togglePreset(restored, preset);
+    assert.equal(generatePalettes({ ...defaults.options, selectedAngles: removed }).length, 1);
+  }
+});
+
+test("completing a partial preset keeps other angles and their inspector settings", () => {
+  const close = harmonyPresets.find(p => p.label === "Analogous (Close)");
+  const far = harmonyPresets.find(p => p.label === "Analogous (Far)");
+  const config = parseConfiguration("#angles=-60,30,60&grid=30,60");
+  const before = config.options.selectedAngles;
+  assert.equal(presetState(before, close), "mixed");
+  const both = togglePreset(before, close);
+  assert.equal(presetState(both, close), true);
+  assert.equal(presetState(both, far), true);
+  assert.deepEqual(before.analogous, [-60, 30, 60]);
+  assert.equal(both.analogous.length, 4);
+  const next = withOptions(config, { ...config.options, selectedAngles: togglePreset(both, close) });
+  assert.equal(configurationHash(next), "#angles=-60,60&grid=60");
+});
+
+test("Tetradic starts at either quarter turn and needs both plus 180° to be complete", () => {
+  const square = harmonyPresets.find(p => p.label === "Tetradic");
+  const complement = harmonyPresets.find(p => p.label === "Complementary");
+  const opposite = togglePreset({}, complement);
+  assert.equal(presetState(opposite, complement), true);
+  assert.equal(presetState(opposite, square), false);
+  const selected = togglePreset(opposite, square);
+  assert.equal(presetState(selected, square), true);
+  assert.equal(presetState(selected, complement), true);
+  for (const angles of ["-90", "90", "-90,90", "-90,180", "90,180"]) {
+    const partial = parseConfiguration("#angles=" + angles).options.selectedAngles;
+    assert.equal(presetState(partial, square), "mixed", angles);
+    const completed = togglePreset(partial, square);
+    assert.equal(presetState(completed, square), true);
+    assert.equal(completed.tetradic.length, 2);
+    assert.deepEqual(completed.complementary, [180]);
+  }
+});
 
 test("the bare URL restores the defaults and Reset needs no fragment", () => {
   assert.equal(configurationHash(defaults), "");
@@ -10,22 +68,39 @@ test("the bare URL restores the defaults and Reset needs no fragment", () => {
   }
 });
 
+test("Standard is the default and old swatch counts map to the nearest scale", () => {
+  assert.equal(defaults.options.scale, "standard");
+  assert.equal(parseConfiguration("#swatches=11").options.scale, "standard");
+  assert.equal(parseConfiguration("#swatches=14").options.scale, "standard");
+  assert.equal(parseConfiguration("#swatches=41").options.scale, "fine");
+  assert.equal(parseConfiguration("#scale=other").options.scale, "standard");
+  const old = parseConfiguration("#swatches=41&angles=-60,180&shades=0:0,-60:1000,180:375");
+  assert.equal(configurationHash(old), "#scale=fine&angles=-60,180&shades=0:50,-60:950,180:400");
+});
+
+test("switching scales keeps each inspector on an available shade", () => {
+  const fine = parseConfiguration("#scale=fine&angles=-60,30,180&grid=0&text=180&shades=0:50,-60:150,30:700,180:950");
+  const standard = withOptions(fine, { ...fine.options, scale: "standard" });
+  assert.equal(configurationHash(standard), "#angles=-60,30,180&grid=0&text=180&shades=0:100,-60:200,30:700,180:900");
+  assert.deepEqual(withOptions(standard, fine.options).views, standard.views);
+});
+
 test("a bookmark restores the same palettes, CSS and independent views", () => {
   const config = {
     options: {
-      hueAngle: 210, chromaValue: 0, numSwatches: 41,
+      hueAngle: 210, chromaValue: 0, scale: "fine",
       selectedAngles: { analogous: [-60, 30], complementary: [180] },
     },
     views: {
-      0: { level: 0, grid: true, showText: false },
-      [-60]: { level: 1000, grid: true, showText: true },
+      0: { level: 50, grid: true, showText: false },
+      [-60]: { level: 950, grid: true, showText: true },
       30: { level: 500, grid: false, showText: true },
-      180: { level: 375, grid: false, showText: false },
+      180: { level: 350, grid: false, showText: false },
     },
     theme: "dark",
   };
   const hash = configurationHash(config);
-  assert.equal(hash, "#hue=210&chroma=0&swatches=41&angles=-60,30,180&grid=0,-60&text=-60,30&shades=0:0,-60:1000,180:375&theme=dark");
+  assert.equal(hash, "#hue=210&chroma=0&scale=fine&angles=-60,30,180&grid=0,-60&text=-60,30&shades=0:50,-60:950,180:350&theme=dark");
   const restored = parseConfiguration(new URL(hash, "https://example.com/").hash);
   assert.deepEqual(restored, config);
   assert.equal(paletteCss(generatePalettes(restored.options)), paletteCss(generatePalettes(config.options)));
@@ -36,7 +111,7 @@ test("all combinations of the eleven angles have stable, ordered bookmarks", () 
     const enabled = harmonyOptions.filter((_, i) => mask & (1 << i));
     const selectedAngles = enabled.reduceRight((state, { type, angle }) =>
       toggleHarmony(state, type, angle), {});
-    const options = { hueAngle: 360, chromaValue: 0.3, numSwatches: 3, selectedAngles };
+    const options = { hueAngle: 360, chromaValue: 0.3, scale: "standard", selectedAngles };
     const hash = configurationHash({ options, views: {}, theme: "light" });
     const restored = parseConfiguration(hash);
     const expected = enabled.reduce((state, { type, angle }) => toggleHarmony(state, type, angle), {});
@@ -55,11 +130,11 @@ test("bad values do not break other fields or add unselected palettes", () => {
 });
 
 test("a view follows a hue change but is discarded when its palette is removed", () => {
-  const config = parseConfiguration("#angles=-30,30&grid=-30,30&shades=0:250,-30:750");
+  const config = parseConfiguration("#scale=fine&angles=-30,30&grid=-30,30&shades=0:250,-30:750");
   const moved = withOptions(config, { ...config.options, hueAngle: 150 });
   assert.deepEqual(moved.views, config.views);
   const selectedAngles = toggleHarmony(moved.options.selectedAngles, "analogous", -30);
   const remaining = withOptions(moved, { ...moved.options, selectedAngles });
   assert.equal(remaining.views[-30], undefined);
-  assert.equal(configurationHash(remaining), "#hue=150&angles=30&grid=30&shades=0:250");
+  assert.equal(configurationHash(remaining), "#hue=150&scale=fine&angles=30&grid=30&shades=0:250");
 });
