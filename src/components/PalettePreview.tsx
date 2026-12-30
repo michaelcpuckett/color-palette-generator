@@ -65,14 +65,17 @@ export function PalettePreview({ palettes, views }: {
   } as CSSProperties;
 
   return (
-    <section className={styles.preview} style={style} aria-label="Palette preview">
-      <figure className={styles.postcard}>
-        <Lake />
-        <figcaption>
-          <h2>Morning at the lake</h2>
-          <p>The trail was quiet except for the sound of water.</p>
-        </figcaption>
-      </figure>
+    <section className="card" aria-labelledby="preview-heading">
+      <h2 id="preview-heading" className={styles.heading}>Preview</h2>
+      <div className={styles.preview} style={style}>
+        <figure className={styles.postcard}>
+          <Lake />
+          <figcaption>
+            <h3>Morning at the lake</h3>
+            <p>The trail was quiet except for the sound of water.</p>
+          </figcaption>
+        </figure>
+      </div>
     </section>
   );
 }

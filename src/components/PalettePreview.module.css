@@ -1,3 +1,4 @@
+.heading { margin-bottom: 18px; }
 .preview {
   background: var(--backdrop);
   border-radius: 16px;
@@ -15,7 +16,7 @@
 }
 .lake { width: 100%; display: block; }
 .postcard figcaption { padding: 12px var(--inset) var(--inset); }
-.postcard h2 {
+.postcard h3 {
   font-size: clamp(1.4rem, 2.4vw, 1.8rem);
   font-weight: 630;
   letter-spacing: -.04em;
@@ -27,4 +28,7 @@
 }
 @media (max-width: 740px) {
   .preview { padding: 18px; border-radius: 13px; }
+}
+@media (max-width: 620px) {
+  .heading { font-size: 1.1rem; margin-bottom: 16px; }
 }
