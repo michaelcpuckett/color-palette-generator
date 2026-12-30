@@ -4,7 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Color Palette Generator",
   description:
-    "Create OKLCH color palettes and export CSS variables for sRGB and Display P3.",
+    "Create color palettes and export CSS variables for sRGB and Display P3.",
 };
 
 export default function RootLayout({
@@ -25,10 +25,6 @@ export default function RootLayout({
           } catch {}
         `,
           }}
-        />
-        <meta
-          name="description"
-          content="Create color palettes and export CSS variables for sRGB and Display P3."
         />
       </head>
       <body>{children}</body>
