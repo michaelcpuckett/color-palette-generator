@@ -1,23 +1,17 @@
 "use client";
 
-import { useId, useState, type CSSProperties } from "react";
+import { useId, type CSSProperties } from "react";
 import { defaultView, type Configuration } from "@/configuration";
 import { signedOffset, swatchProperties } from "@/palette";
 import type { ISwatchPalette } from "@/types";
 import styles from "./PalettePreview.module.css";
 
-const example = {
-  title: "Morning at the lake",
-  caption: "The trail was quiet except for the sound of water.",
-  birds: true,
-};
-
-function Lake({ birds }: { birds: boolean }) {
+function Lake() {
   const sky = useId();
   const pine = useId();
   return (
     <svg className={styles.lake} viewBox="0 0 480 210" preserveAspectRatio="xMidYMid slice"
-      role="img" aria-label={`Sunrise over a mountain lake${birds ? " with birds in flight" : ""}`}>
+      role="img" aria-label="Sunrise over a mountain lake with birds in flight">
       <defs>
         <linearGradient id={sky} x2="0" y2="1">
           <stop stopColor="var(--sky)" />
@@ -42,8 +36,8 @@ function Lake({ birds }: { birds: boolean }) {
         <use href={`#${pine}`} transform="translate(441 93)" />
         <use href={`#${pine}`} transform="translate(470 68) scale(1.3)" />
       </g>
-      {birds && <path fill="none" stroke="var(--forest)" strokeWidth="2.5" strokeLinecap="round"
-        d="M135 45q8-2 13 5 3-9 11-10m11-16q7 0 10 5 5-7 11-6m-82 4q5 0 8 4 2-6 8-6" />}
+      <path fill="none" stroke="var(--forest)" strokeWidth="2.5" strokeLinecap="round"
+        d="M135 45q8-2 13 5 3-9 11-10m11-16q7 0 10 5 5-7 11-6m-82 4q5 0 8 4 2-6 8-6" />
     </svg>
   );
 }
@@ -52,7 +46,6 @@ export function PalettePreview({ palettes, views }: {
   palettes: ISwatchPalette[];
   views: Configuration["views"];
 }) {
-  const [card, setCard] = useState(example);
   const [primary, accent = primary] = palettes;
   const secondary = palettes.at(-1)!;
   const color = (palette: ISwatchPalette, level: number) =>
@@ -62,8 +55,6 @@ export function PalettePreview({ palettes, views }: {
   const stops = palettes.map(palette => color(palette, selected(palette)));
   const style = {
     "--backdrop": stops.length === 1 ? stops[0] : `linear-gradient(120deg, ${stops.join(", ")})`,
-    "--action": stops[0],
-    "--action-text": `var(${swatchProperties(primary.cssIdentifier, selected(primary)).text})`,
     "--sky": color(primary, 300),
     "--horizon": color(accent, 100),
     "--ridge": color(accent, 400),
@@ -75,36 +66,13 @@ export function PalettePreview({ palettes, views }: {
 
   return (
     <section className={styles.preview} style={style} aria-label="Palette preview">
-      <div className={styles.example}>
-        <article className={styles.postcard}>
-          <Lake birds={card.birds} />
-          <div>
-            <h3>{card.title}</h3>
-            <p>{card.caption}</p>
-          </div>
-        </article>
-        <form className={styles.form} aria-label="Edit example postcard"
-          onSubmit={event => event.preventDefault()}
-          onReset={event => { event.preventDefault(); setCard(example); }}>
-          <h2>Postcard preview</h2>
-          <label>Title
-            <input value={card.title} maxLength={48}
-              onChange={event => setCard({ ...card, title: event.target.value })} />
-          </label>
-          <label>Caption
-            <textarea rows={2} value={card.caption} maxLength={120}
-              onChange={event => setCard({ ...card, caption: event.target.value })} />
-          </label>
-          <div className={styles.actions}>
-            <label>
-              <input type="checkbox" checked={card.birds}
-                onChange={event => setCard({ ...card, birds: event.target.checked })} />
-              Show birds
-            </label>
-            <button type="reset">Reset card</button>
-          </div>
-        </form>
-      </div>
+      <figure className={styles.postcard}>
+        <Lake />
+        <figcaption>
+          <h2>Morning at the lake</h2>
+          <p>The trail was quiet except for the sound of water.</p>
+        </figcaption>
+      </figure>
     </section>
   );
 }
