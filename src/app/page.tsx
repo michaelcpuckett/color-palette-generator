@@ -97,7 +97,7 @@ function downloadCss(css: string) {
 
 export default function Home() {
   const { config, update, link } = useConfiguration();
-  const { options, views, theme } = config;
+  const { options, views, theme, gamut = "p3" } = config;
   const [supportsP3, setSupportsP3] = useState<boolean>();
   useEffect(() => {
     const screen = window.matchMedia("(color-gamut: p3)");
@@ -106,7 +106,6 @@ export default function Home() {
     screen.addEventListener("change", sync);
     return () => screen.removeEventListener("change", sync);
   }, []);
-  const gamut = config.gamut ?? (supportsP3 ? "p3" : "srgb");
   const changeView = useCallback((angle: number, view: PaletteView) => {
     update(previous => ({ ...previous, views: { ...previous.views, [angle]: view } }));
   }, [update]);
