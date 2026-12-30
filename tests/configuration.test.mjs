@@ -83,6 +83,19 @@ test("text defaults on for every palette and can be switched off independently",
   assert.equal(parseConfiguration("#text=none").views[0].showText, false);
 });
 
+test("a preview gamut is optional, linkable and independent of exported CSS", () => {
+  const original = parseConfiguration("#angles=180");
+  assert.equal(original.gamut, undefined);
+  assert.deepEqual(parseConfiguration("#gamut=other"), defaults);
+  for (const gamut of ["srgb", "p3"]) {
+    const hash = configurationHash({ ...original, gamut });
+    assert.equal(hash, "#angles=180&gamut=" + gamut);
+    const restored = parseConfiguration(hash);
+    assert.deepEqual(restored, { ...original, gamut });
+    assert.equal(paletteCss(generatePalettes(restored.options)), paletteCss(generatePalettes(original.options)));
+  }
+});
+
 test("Standard is the default and old swatch counts map to the nearest scale", () => {
   assert.equal(defaults.options.scale, "standard");
   assert.equal(parseConfiguration("#swatches=11").options.scale, "standard");

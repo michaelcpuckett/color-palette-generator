@@ -6,7 +6,7 @@
 }
 .sliders {
   display: grid;
-  gap: 22px;
+  gap: 16px;
 }
 .control {
   display: grid;
@@ -34,7 +34,17 @@
   color: var(--muted);
   letter-spacing: normal;
 }
-.scale button { min-width: 76px; }
+.scale button { min-width: 6.25rem; }
+.note:not(:empty) {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: .8125rem;
+  line-height: 1.45;
+}
+.note svg { margin-top: 1px; }
 .number {
   display: flex;
   align-items: center;
@@ -201,11 +211,6 @@ button.slice:focus-visible::before {
   color: var(--card);
   border-color: var(--ink);
 }
-@media (color-gamut: p3) {
-  @supports (color: oklch(50% 0 0)) {
-    .slice { --slice-color: var(--preview-p3); color: var(--preview-text-p3); }
-  }
-}
 @media (max-width: 1050px) {
   .presets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
@@ -219,8 +224,10 @@ button.slice:focus-visible::before {
   .control input[type="range"] { grid-area: 1 / 2; }
   .control label, .scale { font-size: .88rem; }
 }
-@media (max-width: 430px) {
+@media (max-width: 460px), (min-width: 701px) and (max-width: 770px) {
   .scale button { min-width: 0; }
+}
+@media (max-width: 430px) {
   .presets button { font-size: .8125rem; gap: 5px; padding-inline: 8px; }
 }
 @media (max-width: 370px) {

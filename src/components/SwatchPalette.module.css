@@ -87,7 +87,7 @@ button:hover .color { box-shadow: inset 0 0 0 2px #8888; }
   padding-top: 18px;
   display: grid;
   align-items: center;
-  grid-template-columns: auto 1fr 1.15fr 2.5fr auto;
+  grid-template-columns: auto 1fr 2.5fr auto;
   gap: 18px;
   font: 500 .89rem/1.4 var(--mono);
 }
@@ -111,20 +111,12 @@ button:hover .color { box-shadow: inset 0 0 0 2px #8888; }
 .inspector button { font: inherit; border-radius: 4px; min-height: 28px; }
 .inspector button svg { color: var(--muted); }
 .inspector button:hover svg { color: var(--ink); }
-.oklch button span { text-wrap: balance; }
+.value button span { text-wrap: balance; }
 .shade > div { display: flex; align-items: center; margin-left: -6px; }
 .shade button { width: 25px; }
 .shade button:enabled:hover { background: var(--subtle); }
 .shade output { min-width: 4ch; text-align: center; }
-.contrast > div { align-items: center; gap: 10px; min-height: 28px; }
-.srgb { display: flex; }
-.p3 { display: none; }
-@media (color-gamut: p3) {
-  @supports (color: oklch(50% 0 0)) {
-    .srgb { display: none; }
-    .p3 { display: flex; }
-  }
-}
+.contrast > div { display: flex; align-items: center; gap: 10px; min-height: 28px; }
 .grade {
   font: 650 .73rem/1.65 var(--mono);
   color: light-dark(#216340, #a5e6bd);
@@ -132,9 +124,9 @@ button:hover .color { box-shadow: inset 0 0 0 2px #8888; }
   padding: 1px 7px;
   border-radius: 6px;
 }
-@media (max-width: 930px) {
-  .inspector { grid-template-columns: auto 1fr 1fr auto; gap: 15px; }
-  .oklch { grid-column: 2 / -1; grid-row: 2; }
+@media (max-width: 800px) {
+  .inspector { grid-template-columns: auto 1fr auto; gap: 15px; }
+  .value { grid-column: 2 / -1; grid-row: 2; }
   .sample { grid-row: 1 / 3; height: 100%; width: 80px; }
 }
 @media (max-width: 620px) {
@@ -154,7 +146,7 @@ button:hover .color { box-shadow: inset 0 0 0 2px #8888; }
   }
   .sample { grid-row: 1; width: 45px; height: 45px; }
   .contrast { grid-area: 1 / 3; }
-  .hex, .oklch {
+  .value {
     grid-column: 1 / -1;
     grid-row: auto;
     display: flex;
@@ -163,8 +155,8 @@ button:hover .color { box-shadow: inset 0 0 0 2px #8888; }
     gap: 8px;
   }
   .inspector h3 { font-size: .675rem; margin: 0; }
-  .oklch button { font-size: .755rem; text-align: right; overflow-wrap: anywhere; }
-  .oklch h3 { flex-shrink: 0; }
+  .value button { font-size: .755rem; text-align: right; overflow-wrap: anywhere; }
+  .value h3 { flex-shrink: 0; }
   .shade button { width: 30px; height: 32px; }
 }
 @media (max-width: 380px) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ColorPickerForm } from "@/components/ColorPickerForm";
 import { CopyButton, Icon, ThemeToggle } from "@/components/Controls";
 import { PalettePreview } from "@/components/PalettePreview";
@@ -31,6 +31,9 @@ function About({ hue }: { hue: number }) {
       <p>Standard gives you nine shades from 100 to 900. Fine adds a shade
         between each pair, plus 50 and 950. Shared shades keep the same
         colors in both scales.</p>
+      <p>Color preview switches between sRGB hex and Display P3 values
+        expressed in OKLCH. The contrast ratio uses the selected format.
+        CSS exports always include both formats.</p>
       <p>Bookmark this page or use Copy link to reopen your settings, selected
         shades and palette layouts. Reset clears the settings from the URL.</p>
       <h3>Color harmonies</h3>
@@ -95,13 +98,23 @@ function downloadCss(css: string) {
 export default function Home() {
   const { config, update, link } = useConfiguration();
   const { options, views, theme } = config;
+  const [supportsP3, setSupportsP3] = useState<boolean>();
+  useEffect(() => {
+    const screen = window.matchMedia("(color-gamut: p3)");
+    const sync = () => setSupportsP3(screen.matches && CSS.supports("color", "oklch(50% 0 0)"));
+    sync();
+    screen.addEventListener("change", sync);
+    return () => screen.removeEventListener("change", sync);
+  }, []);
+  const gamut = config.gamut ?? (supportsP3 ? "p3" : "srgb");
   const changeView = useCallback((angle: number, view: PaletteView) => {
     update(previous => ({ ...previous, views: { ...previous.views, [angle]: view } }));
   }, [update]);
   const [panel, setPanel] = useState<"about" | "export" | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const palettes = useMemo(() => generatePalettes(options).sort(paletteDisplayOrder), [options]);
-  const css = useMemo(() => paletteCss(palettes), [palettes]);
+  const previewCss = useMemo(() => paletteCss(palettes, gamut), [palettes, gamut]);
+  const css = useMemo(() => panel === "export" ? paletteCss(palettes) : "", [panel, palettes]);
 
   function openPanel(name: "about" | "export") {
     setPanel(name);
@@ -110,7 +123,7 @@ export default function Home() {
 
   return (
     <main className={styles.page}>
-      <style>{css}</style>
+      <style>{previewCss}</style>
       <header>
         <div className={styles.topbar}>
           <div className={styles.brand}>
@@ -147,10 +160,12 @@ export default function Home() {
         </div>
       </header>
 
-      <ColorPickerForm options={options} onChange={next => update(previous => withOptions(previous, next))} />
+      <ColorPickerForm options={options} onChange={next => update(previous => withOptions(previous, next))}
+        gamut={gamut} supportsP3={supportsP3}
+        onGamutChange={gamut => update(previous => ({ ...previous, gamut }))} />
       <div className={styles.palettes}>
         {palettes.map(palette => (
-          <SwatchPalette key={palette.angleOffset} swatchPalette={palette}
+          <SwatchPalette key={palette.angleOffset} swatchPalette={palette} gamut={gamut}
             view={views[signedOffset(palette.angleOffset)] ?? defaultView} onChange={changeView}
             hue={rotatedHue(options.hueAngle, palette.angleOffset)} />
         ))}

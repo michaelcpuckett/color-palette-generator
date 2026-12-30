@@ -1,5 +1,5 @@
 import { harmonyOptions, nearestShade, type ShadeScale } from "./palette.ts";
-import type { HarmonySelection } from "./types";
+import type { Gamut, HarmonySelection } from "./types";
 
 export type GeneratorOptions = {
   hueAngle: number;
@@ -15,6 +15,7 @@ export type Configuration = {
   // Key views by signed rotation, with 0 for Primary, independent of the base hue.
   views: Partial<Record<number, PaletteView>>;
   theme?: Theme;
+  gamut?: Gamut;
 };
 
 export const defaultView: PaletteView = { level: 500, grid: false, showText: true };
@@ -42,7 +43,7 @@ export function withOptions(config: Configuration, options: GeneratorOptions): C
   return { ...config, options, views };
 }
 
-export function configurationHash({ options, views, theme }: Configuration): string {
+export function configurationHash({ options, views, theme, gamut }: Configuration): string {
   const { hueAngle, chromaValue, scale, selectedAngles } = options;
   const angles = activeAngles(selectedAngles);
   const fields = new URLSearchParams();
@@ -62,6 +63,7 @@ export function configurationHash({ options, views, theme }: Configuration): str
   if (text.length !== offsets.length) fields.set("text", text.join(",") || "none");
   if (shades.length) fields.set("shades", shades.join(","));
   if (theme) fields.set("theme", theme);
+  if (gamut) fields.set("gamut", gamut);
   const hash = fields.toString().replaceAll("%2C", ",").replaceAll("%3A", ":");
   return hash ? "#" + hash : "";
 }
@@ -109,6 +111,7 @@ export function parseConfiguration(hash: string): Configuration {
     }
   }
   const theme = fields.get("theme");
+  const gamut = fields.get("gamut");
   return {
     options: {
       hueAngle: number("hue", 0, 360, defaults.options.hueAngle),
@@ -118,5 +121,6 @@ export function parseConfiguration(hash: string): Configuration {
     },
     views,
     ...(theme === "light" || theme === "dark" ? { theme } : {}),
+    ...(gamut === "srgb" || gamut === "p3" ? { gamut } : {}),
   };
 }

@@ -1,6 +1,6 @@
 import Color from "colorjs.io";
 import type {
-  ColorPair, HarmonySelection, HarmonyType, IHarmonyType, ISwatchPalette, Swatch,
+  ColorPair, Gamut, HarmonySelection, HarmonyType, IHarmonyType, ISwatchPalette, Swatch,
 } from "./types";
 
 export const shadeSteps = { standard: 100, fine: 50 } as const;
@@ -248,21 +248,26 @@ export function swatchProperties(id: string, level: number) {
   };
 }
 
-export function paletteCss(palettes: ISwatchPalette[]): string {
+// A preview uses one explicit gamut. Exports adapt to the viewer's display.
+export function paletteCss(palettes: ISwatchPalette[], preview?: Gamut): string {
   const fallback: string[] = [];
   const wide: string[] = [];
 
   for (const { cssIdentifier, aliases, swatches } of palettes) {
-    for (const { level, srgb, p3 } of swatches) {
+    for (const swatch of swatches) {
+      const { level, p3 } = swatch;
+      const pair = swatch[preview ?? "srgb"];
       const { background, text } = swatchProperties(cssIdentifier, level);
       fallback.push(
-        `  ${background}: ${srgb.background};`,
-        `  ${text}: ${srgb.text};`
+        `  ${background}: ${pair.background};`,
+        `  ${text}: ${pair.text};`
       );
-      wide.push(
-        `      ${background}: ${p3.background};`,
-        `      ${text}: ${p3.text};`
-      );
+      if (!preview) {
+        wide.push(
+          `      ${background}: ${p3.background};`,
+          `      ${text}: ${p3.text};`
+        );
+      }
 
       // Aliases resolve on :root after the active gamut's overrides cascade.
       for (const id of aliases) {
@@ -275,12 +280,15 @@ export function paletteCss(palettes: ISwatchPalette[]): string {
     }
   }
 
-  return `:root {
+  const root = `:root {
   --white: #fff;
   --black: #000;
 
 ${fallback.join("\n")}
-}
+}`;
+  if (preview) return root;
+
+  return `${root}
 
 @media (color-gamut: p3) {
   @supports (color: oklch(50% 0 0)) {

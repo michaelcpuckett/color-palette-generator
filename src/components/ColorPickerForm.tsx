@@ -6,6 +6,7 @@ import {
   rotatedHue, shadeSteps, toggleHarmony, togglePreset,
 } from "@/palette";
 import type { GeneratorOptions } from "@/configuration";
+import type { Gamut } from "@/types";
 import { Icon } from "./Controls";
 import styles from "./ColorPickerForm.module.css";
 
@@ -67,7 +68,7 @@ type PickerProps = {
 // Match the tab order to the clockwise positions, starting next to Primary.
 const clockwise = [...harmonyOptions].sort((a, b) => rotatedHue(0, a.angle) - rotatedHue(0, b.angle));
 
-function HarmonyWheel({ options, onChange }: PickerProps) {
+function HarmonyWheel({ options, onChange, gamut }: PickerProps & { gamut: Gamut }) {
   const { hueAngle, chromaValue, selectedAngles } = options;
   const [hovered, setHovered] = useState<number>();
   const [focused, setFocused] = useState<number>();
@@ -77,17 +78,15 @@ function HarmonyWheel({ options, onChange }: PickerProps) {
   const slices = useMemo(() => {
     const styles: Record<number, CSSProperties> = {};
     for (const { angle } of [{ angle: 0 }, ...clockwise]) {
-      const { srgb, p3 } = previewSwatch(chromaValue, rotatedHue(hueAngle, angle));
+      const pair = previewSwatch(chromaValue, rotatedHue(hueAngle, angle))[gamut];
       styles[angle] = {
         "--angle": `${angle}deg`,
-        "--preview": srgb.background,
-        "--preview-text": srgb.text,
-        "--preview-p3": p3.background,
-        "--preview-text-p3": p3.text,
+        "--preview": pair.background,
+        "--preview-text": pair.text,
       } as CSSProperties;
     }
     return styles;
-  }, [chromaValue, hueAngle]);
+  }, [chromaValue, hueAngle, gamut]);
 
   return (
     <div className={styles.wheel} role="group" aria-label="Harmonies">
@@ -147,7 +146,11 @@ function HarmonyPresets({ options, onChange }: PickerProps) {
   );
 }
 
-export function ColorPickerForm({ options, onChange }: PickerProps) {
+export function ColorPickerForm({ options, onChange, gamut, supportsP3, onGamutChange }: PickerProps & {
+  gamut: Gamut;
+  supportsP3?: boolean;
+  onGamutChange: (gamut: Gamut) => void;
+}) {
   const { hueAngle, chromaValue, scale } = options;
   const step = shadeSteps[scale];
 
@@ -174,8 +177,26 @@ export function ColorPickerForm({ options, onChange }: PickerProps) {
               onClick={() => onChange({ ...options, scale: "fine" })}>Fine</button>
           </div>
         </div>
+        <div>
+          <div className={styles.scale}>
+            <span id="gamut-label">Color preview</span>
+            <div className="segment" role="group" aria-labelledby="gamut-label">
+              <button type="button" aria-pressed={gamut === "srgb"}
+                onClick={() => onGamutChange("srgb")}>Hex · sRGB</button>
+              <button type="button" aria-pressed={gamut === "p3"}
+                aria-describedby={supportsP3 === false ? "gamut-note" : undefined}
+                onClick={() => onGamutChange("p3")}>Display P3</button>
+            </div>
+          </div>
+          <div className={styles.note} id="gamut-note" role="status">
+            {supportsP3 === false && <>
+              <Icon name="info" size={16} />
+              <span>This screen can’t show the full Display P3 gamut. P3 previews are approximate.</span>
+            </>}
+          </div>
+        </div>
       </div>
-      <HarmonyWheel options={options} onChange={onChange} />
+      <HarmonyWheel options={options} onChange={onChange} gamut={gamut} />
       <HarmonyPresets options={options} onChange={onChange} />
     </section>
   );

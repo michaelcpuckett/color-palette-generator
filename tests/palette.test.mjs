@@ -213,6 +213,18 @@ test("CSS defines white and black once for all harmonies and gamuts", () => {
   }
 });
 
+test("preview mode fixes the background and matching text to the selected gamut", () => {
+  const palettes = generatePalettes({ hueAngle: 270, chromaValue: 0.3, numSwatches: 12 });
+  const hex = paletteCss(palettes, "srgb");
+  const p3 = paletteCss(palettes, "p3");
+  assert.doesNotMatch(hex, /@media|oklch/);
+  assert.match(hex, /--swatch--primary--455: #4a65ff;/);
+  assert.match(hex, /--swatch--text-on--primary--455: #000;/);
+  assert.doesNotMatch(p3, /@media|#4a65ff/);
+  assert.match(p3, /--swatch--primary--455: oklch\(/);
+  assert.match(p3, /--swatch--text-on--primary--455: #fff;/);
+});
+
 test("CSS pairs the fallback and wide-gamut text with their backgrounds", () => {
   const css = paletteCss(generatePalettes({
     ...defaults,

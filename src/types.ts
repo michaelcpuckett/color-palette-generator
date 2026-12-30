@@ -14,6 +14,8 @@ export type ColorPair = {
   text: "#fff" | "#000";
 };
 
+export type Gamut = "srgb" | "p3";
+
 export type Swatch = {
   level: number;
   srgb: ColorPair;

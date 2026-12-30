@@ -4,7 +4,7 @@ import Color from "colorjs.io";
 import { memo, useRef, type KeyboardEvent } from "react";
 import { signedOffset, swatchProperties } from "@/palette";
 import type { PaletteView } from "@/configuration";
-import type { ColorPair, ISwatchPalette } from "@/types";
+import type { ColorPair, Gamut, ISwatchPalette } from "@/types";
 import { CopyButton, Icon } from "./Controls";
 import styles from "./SwatchPalette.module.css";
 
@@ -13,8 +13,9 @@ function contrast(pair: ColorPair) {
   return <>{ratio.toFixed(2)}:1 <span className={styles.grade}>{ratio >= 7 ? "AAA" : "AA"}</span></>;
 }
 
-export const SwatchPalette = memo(function SwatchPalette({ swatchPalette, hue, view, onChange }: {
+export const SwatchPalette = memo(function SwatchPalette({ swatchPalette, hue, view, onChange, gamut }: {
   swatchPalette: ISwatchPalette;
+  gamut: Gamut;
   hue: number;
   view: PaletteView;
   onChange: (angle: number, view: PaletteView) => void;
@@ -27,8 +28,8 @@ export const SwatchPalette = memo(function SwatchPalette({ swatchPalette, hue, v
   const index = swatches.findIndex(swatch => swatch.level === level);
   const selected = swatches[index];
   const { background, text } = swatchProperties(cssIdentifier, selected.level);
-  const hex = selected.srgb.background.toUpperCase();
-  const oklch = selected.p3.background;
+  const pair = selected[gamut];
+  const value = gamut === "srgb" ? pair.background.toUpperCase() : pair.background;
 
   function move(to: number, focus = false) {
     const next = Math.min(last, Math.max(0, to));
@@ -74,11 +75,12 @@ export const SwatchPalette = memo(function SwatchPalette({ swatchPalette, hue, v
           const rect = e.currentTarget.getBoundingClientRect();
           move(Math.floor((e.clientX - rect.left) / rect.width * swatches.length));
         }}>
-        {swatches.map(({ level, srgb }, i) => {
+        {swatches.map((swatch, i) => {
+          const { level } = swatch;
           const props = swatchProperties(cssIdentifier, level);
           return (
             <button type="button" key={level} role="radio" aria-checked={index === i}
-              aria-label={`Shade ${level}, ${srgb.background}`}
+              aria-label={`Shade ${level}, ${swatch[gamut].background}`}
               tabIndex={index === i ? 0 : -1}
               onClick={e => { if (e.detail === 0) move(i); }}
               onPointerDown={e => {
@@ -122,20 +124,15 @@ export const SwatchPalette = memo(function SwatchPalette({ swatchPalette, hue, v
             </button>
           </div>
         </div>
-        <div className={styles.hex}>
-          <h3>Hex · sRGB</h3>
-          <CopyButton label={"Copy " + hex} value={hex}>{hex}</CopyButton>
-        </div>
-        <div className={styles.oklch}>
-          <h3>OKLCH · P3</h3>
-          <CopyButton label={"Copy " + oklch} value={oklch}>
-            <span>{oklch}</span>
+        <div className={styles.value}>
+          <h3>{gamut === "srgb" ? "Hex · sRGB" : "OKLCH · P3"}</h3>
+          <CopyButton key={gamut} label={"Copy " + value} value={value}>
+            <span>{value}</span>
           </CopyButton>
         </div>
         <div className={styles.contrast}>
           <h3>Text contrast</h3>
-          <div className={styles.srgb}>{contrast(selected.srgb)}</div>
-          <div className={styles.p3}>{contrast(selected.p3)}</div>
+          <div>{contrast(pair)}</div>
         </div>
       </div>
     </section>
