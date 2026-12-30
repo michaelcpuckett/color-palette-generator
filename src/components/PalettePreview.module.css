@@ -1,0 +1,86 @@
+.preview {
+  background: var(--backdrop);
+  border-radius: 16px;
+  padding: clamp(24px, 5vw, 64px);
+  box-shadow: inset 0 0 0 1px #80808030;
+}
+.example {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  max-width: 880px;
+  margin: auto;
+  background: var(--card);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 12px 32px #0002, 0 1px 5px #0001;
+}
+.postcard {
+  background: var(--forest);
+  color: var(--white);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.lake { width: 100%; flex: 1 0 190px; min-height: 0; display: block; }
+.postcard div {
+  padding: 12px var(--inset) 28px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.postcard h3 {
+  font-size: clamp(1.4rem, 2.4vw, 1.8rem);
+  font-weight: 630;
+  letter-spacing: -.04em;
+}
+.preview .postcard p {
+  margin-top: 8px;
+  color: var(--swatch--primary--100);
+  font-size: .95rem;
+}
+.form {
+  --focus: light-dark(var(--shore), var(--sky));
+  padding: var(--inset);
+  display: grid;
+  align-content: center;
+  gap: 16px;
+  min-width: 0;
+}
+.form label { font-size: .875rem; font-weight: 550; }
+.form > label { display: grid; gap: 6px; min-width: 0; }
+.form input:not([type=checkbox]), .form textarea {
+  min-width: 0;
+  width: 100%;
+  background: var(--paper);
+  font: 400 1rem/1.4 Geist, sans-serif;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.form textarea { resize: vertical; }
+.actions, .actions label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.actions { justify-content: space-between; flex-wrap: wrap; }
+.actions label, .actions input { cursor: pointer; }
+.actions input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--swatch--primary--500);
+}
+.actions button {
+  background: var(--action);
+  color: var(--action-text);
+  padding: 10px 16px;
+  min-height: 42px;
+  box-shadow: inset 0 0 0 1px #80808040;
+}
+.actions button:hover { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--focus); }
+@media (max-width: 740px) {
+  .preview { padding: 18px; border-radius: 13px; }
+  .example { grid-template-columns: 1fr; max-width: 480px; }
+  .lake { flex: none; }
+  .postcard div { padding-bottom: 20px; }
+}

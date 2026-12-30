@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ColorPickerForm } from "@/components/ColorPickerForm";
 import { CopyButton, Icon, ThemeToggle } from "@/components/Controls";
+import { PalettePreview } from "@/components/PalettePreview";
 import { SwatchPalette } from "@/components/SwatchPalette";
 import { generatePalettes, paletteCss, paletteDisplayOrder, rotatedHue, signedOffset } from "@/palette";
 import { defaults, defaultView, withOptions, type PaletteView } from "@/configuration";
@@ -153,6 +154,7 @@ export default function Home() {
             view={views[signedOffset(palette.angleOffset)] ?? defaultView} onChange={changeView}
             hue={rotatedHue(options.hueAngle, palette.angleOffset)} />
         ))}
+        <PalettePreview palettes={palettes} views={views} />
       </div>
 
       <dialog ref={dialog} aria-labelledby="panel-heading"
