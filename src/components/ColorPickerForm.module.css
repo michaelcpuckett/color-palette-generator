@@ -153,7 +153,7 @@
 .wheel:not(:has(:focus-visible)) button.slice:hover,
 button.slice:focus-visible {
   outline: none;
-  background: white;
+  background: light-dark(black, white);
 }
 .wheel:not(:has(:focus-visible)) button.slice:hover::before,
 button.slice:focus-visible::before {
