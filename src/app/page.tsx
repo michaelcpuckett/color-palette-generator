@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { ColorPickerForm } from "@/components/ColorPickerForm";
 import { CopyButton, Icon, ThemeToggle } from "@/components/Controls";
 import { PalettePreview } from "@/components/PalettePreview";
@@ -208,37 +209,7 @@ export default function Home() {
       <header>
         <div className={styles.topbar}>
           <div className={styles.brand}>
-            <svg width="38" height="34" viewBox="0 0 38 34" aria-hidden="true">
-              <rect x="2" y="3" width="13" height="30" rx="4" fill="#6676ed" />
-              <rect
-                x="2"
-                y="3"
-                width="13"
-                height="30"
-                rx="4"
-                fill="#21bbab"
-                transform="rotate(27 8.5 26.5)"
-              />
-              <rect
-                x="2"
-                y="3"
-                width="13"
-                height="30"
-                rx="4"
-                fill="#ffb435"
-                transform="rotate(54 8.5 26.5)"
-              />
-              <rect
-                x="2"
-                y="3"
-                width="13"
-                height="30"
-                rx="4"
-                fill="#ed507c"
-                transform="rotate(81 8.5 26.5)"
-              />
-              <circle cx="8.5" cy="26.5" r="2" fill="white" />
-            </svg>
+            <Image src="/icon.svg" alt="" width={38} height={34} unoptimized />
             OKLCH
           </div>
           <CopyButton
