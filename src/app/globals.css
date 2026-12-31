@@ -98,8 +98,24 @@ button:focus-visible { z-index: 2; }
   background: var(--selected);
   box-shadow: 0 1px 3px #171b1620, 0 0 0 1px #171b1608;
 }
-.theme { border-radius: 24px; background: var(--track); }
-.theme button { border-radius: 20px; padding: 0 10px; min-height: 31px; }
+.theme {
+  justify-content: flex-start;
+  flex: 0 0 64px;
+  padding: 6px;
+  border-radius: 24px;
+  background: var(--track);
+}
+.theme svg {
+  padding: 4px;
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: 0 1px 3px #0003;
+}
+.theme[aria-checked=true] svg { transform: translateX(100%); }
+.theme:hover svg { box-shadow: 0 0 0 1px var(--muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .theme svg { transition: transform 150ms ease; }
+}
 .feedback:not(:empty) {
   position: absolute;
   bottom: calc(100% + 6px);

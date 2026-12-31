@@ -55,24 +55,23 @@ export function ThemeToggle({ theme, onChange }: {
     return () => media.removeEventListener("change", sync);
   }, [theme]);
 
+  const isDark = active === "dark";
+  const next = isDark ? "light" : "dark";
+
+  function toggleTheme() {
+    onChange(next);
+    try {
+      localStorage.setItem("palette-theme", next);
+    } catch {
+      // Still apply the theme when the browser disables storage.
+    }
+  }
+
   return (
-    <div className="segment theme" role="group" aria-label="Appearance">
-      {(["light", "dark"] as const).map(mode => (
-        <button key={mode} type="button" aria-label={mode + " mode"}
-          title={mode === "light" ? "Light mode" : "Dark mode"}
-          aria-pressed={mode === active}
-          onClick={() => {
-            onChange(mode);
-            try {
-              localStorage.setItem("palette-theme", mode);
-            } catch {
-              // Still apply the theme when the browser disables storage.
-            }
-          }}>
-          <Icon name={mode === "light" ? "sun" : "moon"} size={17} />
-        </button>
-      ))}
-    </div>
+    <button className="theme" type="button" role="switch" aria-label="Dark mode"
+      aria-checked={isDark} title={`Switch to ${next} mode`} onClick={toggleTheme}>
+      <Icon name={isDark ? "moon" : "sun"} size={26} />
+    </button>
   );
 }
 
