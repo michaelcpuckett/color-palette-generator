@@ -242,10 +242,8 @@ export function generatePalettes({
 }
 
 export function swatchProperties(id: string, level: number) {
-  return {
-    background: `--swatch--${id}--${level}`,
-    text: `--swatch--text-on--${id}--${level}`,
-  };
+  const background = `--${id}-${level}`;
+  return { background, text: `${background}-foreground` };
 }
 
 // A preview uses one explicit gamut. Exports adapt to the viewer's display.

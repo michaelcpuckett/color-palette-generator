@@ -25,9 +25,9 @@ test("Fine adds half steps without changing Standard shades or exporting endpoin
     assert.deepEqual(fine[i].swatches.filter(s => s.level % 100 === 0), palette.swatches);
     assert.deepEqual(palette.swatches[4], previewSwatch(options.chromaValue, rotatedHue(options.hueAngle, palette.angleOffset)));
   }
-  assert.doesNotMatch(paletteCss(standard), /--(?:0|50|150|950|1000):/);
-  assert.match(paletteCss(fine), /--swatch--complementary--150:/);
-  assert.doesNotMatch(paletteCss(fine), /--(?:0|1000):/);
+  assert.doesNotMatch(paletteCss(standard), /-(?:0|50|150|950|1000):/);
+  assert.match(paletteCss(fine), /--complementary-150:/);
+  assert.doesNotMatch(paletteCss(fine), /-(?:0|1000):/);
 });
 
 test("explicit gamut sample counts span 0 to 1000 with evenly rounded labels", () => {
@@ -144,9 +144,9 @@ test("angle previews and CSS follow selected offsets across slider changes", () 
       assert.deepEqual(midpoint, previewSwatch(settings.chromaValue, hue));
     }
     const css = paletteCss(palettes);
-    assert.match(css, /--swatch--analogous-1--500:/);
-    assert.match(css, /--swatch--text-on--analogous-negative-2--500:/);
-    assert.doesNotMatch(css, /analogous-2--|analogous-negative-1--/);
+    assert.match(css, /--analogous-1-500:/);
+    assert.match(css, /--analogous-negative-2-500-foreground:/);
+    assert.doesNotMatch(css, /analogous-2-|analogous-negative-1-/);
   }
   const last = toggleHarmony(pair, "analogous", 30);
   const none = toggleHarmony(last, "analogous", -60);
@@ -168,9 +168,9 @@ test("controls, previews and CSS follow signed angles with just one 180° option
     [0, 210, 240, 270, 300, 330, 30, 60, 90, 120, 150, 180]);
   assert.equal(palettes.at(-1).label, "Complementary 180°");
   const css = paletteCss(palettes);
-  assert.match(css, /--swatch--complementary--500:/);
+  assert.match(css, /--complementary-500:/);
   assert.doesNotMatch(css, /tetradic-2/);
-  assert.ok(css.indexOf("--swatch--split-2--0:") < css.indexOf("--swatch--split-1--0:"));
+  assert.ok(css.indexOf("--split-2-0:") < css.indexOf("--split-1-0:"));
 
   const withoutComplement = toggleHarmony(selectedAngles, "complementary", 180);
   const remaining = generatePalettes({ ...defaults, selectedAngles: withoutComplement });
@@ -218,11 +218,11 @@ test("preview mode fixes the background and matching text to the selected gamut"
   const hex = paletteCss(palettes, "srgb");
   const p3 = paletteCss(palettes, "p3");
   assert.doesNotMatch(hex, /@media|oklch/);
-  assert.match(hex, /--swatch--primary--455: #4a65ff;/);
-  assert.match(hex, /--swatch--text-on--primary--455: #000;/);
+  assert.match(hex, /--primary-455: #4a65ff;/);
+  assert.match(hex, /--primary-455-foreground: #000;/);
   assert.doesNotMatch(p3, /@media|#4a65ff/);
-  assert.match(p3, /--swatch--primary--455: oklch\(/);
-  assert.match(p3, /--swatch--text-on--primary--455: #fff;/);
+  assert.match(p3, /--primary-455: oklch\(/);
+  assert.match(p3, /--primary-455-foreground: #fff;/);
 });
 
 test("CSS pairs the fallback and wide-gamut text with their backgrounds", () => {
@@ -234,11 +234,11 @@ test("CSS pairs the fallback and wide-gamut text with their backgrounds", () => 
   }));
   const [fallback, wide] = css.split("@media (color-gamut: p3)");
   assert.match(fallback, /^:root \{[^{}]+\}\s*$/);
-  assert.match(fallback, /--swatch--primary--455: #4a65ff;/);
-  assert.match(fallback, /--swatch--text-on--primary--455: #000;/);
+  assert.match(fallback, /--primary-455: #4a65ff;/);
+  assert.match(fallback, /--primary-455-foreground: #000;/);
   assert.match(wide, /^\s*\{\s*@supports \(color: oklch\(50% 0 0\)\) \{\s*:root \{[^{}]+\}\s*\}\s*\}$/);
-  assert.match(wide, /--swatch--primary--455: oklch\(/);
-  assert.match(wide, /--swatch--text-on--primary--455: #fff;/);
+  assert.match(wide, /--primary-455: oklch\(/);
+  assert.match(wide, /--primary-455-foreground: #fff;/);
 });
 
 test("only tetradic exports the quarter turns, including alongside analogous", () => {
@@ -258,8 +258,8 @@ test("only tetradic exports the quarter turns, including alongside analogous", (
   });
   const css = paletteCss(combined);
   assert.doesNotMatch(css, /analogous-(negative-)?3/);
-  assert.match(css, /--swatch--tetradic-1--500: oklch\(54% [\d.]+ 90\);/);
-  assert.match(css, /--swatch--tetradic-3--500: oklch\(54% [\d.]+ 270\);/);
+  assert.match(css, /--tetradic-1-500: oklch\(54% [\d.]+ 90\);/);
+  assert.match(css, /--tetradic-3-500: oklch\(54% [\d.]+ 270\);/);
 });
 
 test("complementary and tetradic share a single 180° palette and CSS aliases", () => {
@@ -269,10 +269,8 @@ test("complementary and tetradic share a single 180° palette and CSS aliases", 
   });
   const css = paletteCss(palettes);
   assert.ok(!css.includes("\\"));
-  for (const prefix of ["--swatch--", "--swatch--text-on--"]) {
-    const alias = prefix + "tetradic-2--500";
-    assert.ok(css.includes(alias + ": var(" + prefix + "complementary--500);"));
-  }
+  assert.ok(css.includes("--tetradic-2-500: var(--complementary-500);"));
+  assert.ok(css.includes("--tetradic-2-500-foreground: var(--complementary-500-foreground);"));
   const tetradic = generatePalettes({ ...defaults, enabledHarmonyTypes: ["tetradic"] });
   assert.deepEqual(tetradic.map(p => p.cssIdentifier), [
     "primary", "tetradic-1", "tetradic-2", "tetradic-3",
