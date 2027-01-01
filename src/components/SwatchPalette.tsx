@@ -77,10 +77,12 @@ export const SwatchPalette = memo(function SwatchPalette({ swatchPalette, hue, v
         }}>
         {swatches.map((swatch, i) => {
           const { level } = swatch;
+          const starting = level === swatchPalette.startingLevel;
           const props = swatchProperties(cssIdentifier, level);
           return (
             <button type="button" key={level} role="radio" aria-checked={index === i}
-              aria-label={`Shade ${level}, ${swatch[gamut].background}`}
+              title={starting ? "Starting color" : undefined}
+              aria-label={`Shade ${level}, ${starting ? "starting color, " : ""}${swatch[gamut].background}`}
               tabIndex={index === i ? 0 : -1}
               onClick={e => { if (e.detail === 0) move(i); }}
               onPointerDown={e => {
@@ -98,6 +100,7 @@ export const SwatchPalette = memo(function SwatchPalette({ swatchPalette, hue, v
                 color: `var(${props.text})`,
               }}>
                 {showText ? <b>Aa</b> : i === index && <Icon name="check" size={21} />}
+                {starting && <span className={styles.marker} aria-hidden="true" />}
               </span>
               <span className={styles.level}
                 data-medium={swatches.length === 9 ? i % 2 === 0 : level % 100 === 0}

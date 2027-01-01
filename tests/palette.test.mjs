@@ -3,7 +3,7 @@ import test from "node:test";
 import Color from "colorjs.io";
 import {
   generatePalettes, harmonyOptions, paletteCss, paletteDisplayOrder,
-  previewSwatch, rotatedHue, toggleHarmony,
+  parseStartingColor, previewSwatch, rotatedHue, toggleHarmony,
 } from "../src/palette.ts";
 
 const defaults = { hueAngle: 0, chromaValue: 0.15, numSwatches: 11 };
@@ -14,6 +14,49 @@ const offsets = {
   tetradic: [90, 180, 270],
   triadic: [120, 240],
 };
+
+test("starting colors accept short or long hex with an optional hash and reject alpha and partial values", () => {
+  for (const value of ["abc", " #ABC ", "#aabbCC", "AABBCC"]) {
+    assert.equal(parseStartingColor(value).hex, "#aabbcc");
+  }
+  for (const value of ["", "#", "##fff", "abcde", "#fff8", "#ffffff00", "12345g", "red", "0x123456"]) {
+    assert.equal(parseStartingColor(value), undefined);
+  }
+});
+
+test("the source hex remains exact in both gamuts with ordered shades and matching harmony lightness", () => {
+  const examples = {
+    "#ffb435": 200, "#2563eb": 500, "#1e3a8a": 700, "#808080": 400,
+    "#ffffff": 100, "#000000": 900, "#010101": 900, "#0000ff": 600, "#ff00ff": 300,
+  };
+  for (const [hex, standard] of Object.entries(examples)) {
+    const startingColor = parseStartingColor(hex);
+    const { hueAngle, chromaValue } = startingColor;
+    for (const scale of ["standard", "fine"]) {
+      const palettes = generatePalettes({
+        hueAngle, chromaValue, startingColor, scale, selectedAngles: { complementary: [180] },
+      });
+      const [primary, opposite] = palettes;
+      const level = primary.startingLevel;
+      if (scale === "standard") assert.equal(level, standard);
+      assert.equal(opposite.startingLevel, undefined);
+      const source = primary.swatches.find(s => s.level === level);
+      assert.equal(source.srgb.background, hex);
+      assert.equal(new Color(source.p3.background).to("srgb").toString({ format: "hex", collapse: false }), hex);
+      const css = paletteCss(palettes);
+      assert.ok(css.includes(`--primary-${level}: ${hex};`));
+      assert.ok(css.includes(`--primary-${level}: ${source.p3.background};`));
+      assert.doesNotMatch(css, /NaN|Infinity/);
+      let last = Infinity;
+      primary.swatches.forEach((swatch, i) => {
+        const lightness = new Color(swatch.p3.background).coords[0];
+        assert.ok(lightness < last);
+        assert.equal(new Color(opposite.swatches[i].p3.background).coords[0], lightness);
+        last = lightness;
+      });
+    }
+  }
+});
 
 test("Fine adds half steps without changing Standard shades or exporting endpoints", () => {
   const options = { hueAngle: 210, chromaValue: 0.23, selectedAngles: { complementary: [180] } };

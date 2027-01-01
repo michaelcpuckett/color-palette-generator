@@ -2,11 +2,11 @@
 
 import { useMemo, useState, type CSSProperties } from "react";
 import {
-  formatOffset, harmonyOptions, harmonyPresets, presetState, previewSwatch,
+  formatOffset, harmonyOptions, harmonyPresets, normalizeHex, parseStartingColor, presetState, previewSwatch,
   rotatedHue, shadeSteps, toggleHarmony, togglePreset,
 } from "@/palette";
 import type { GeneratorOptions } from "@/configuration";
-import type { Gamut } from "@/types";
+import type { Gamut, ISwatchPalette, Swatch } from "@/types";
 import { Icon } from "./Controls";
 import styles from "./ColorPickerForm.module.css";
 
@@ -21,13 +21,13 @@ function Slider({ name, label, value, min, max, step = 1, track, onChange }: {
   onChange: (value: number) => void;
 }) {
   const [draft, setDraft] = useState<string>();
-  const display = step === 1 ? String(value) : value.toFixed(2);
+  const display = step === 1 ? String(Math.round(value)) : value.toFixed(3).replace(/0$/, "");
   const degrees = name === "hueAngle";
 
   function commit() {
     if (draft?.trim() && Number.isFinite(Number(draft))) {
       const rounded = Math.round(Number(draft) / step) * step;
-      onChange(Number(Math.min(max, Math.max(min, rounded)).toFixed(2)));
+      onChange(Number(Math.min(max, Math.max(min, rounded)).toFixed(3)));
     }
     setDraft(undefined);
   }
@@ -50,7 +50,7 @@ function Slider({ name, label, value, min, max, step = 1, track, onChange }: {
         )}
       </div>
       <input id={name} name={name} type="range" min={min} max={max} step={step}
-        value={value} aria-valuetext={display + (degrees ? " degrees" : "")}
+        value={display} aria-valuetext={display + (degrees ? " degrees" : "")}
         style={{ "--fill": track } as CSSProperties}
         onChange={e => onChange(e.target.valueAsNumber)} />
     </div>
@@ -65,11 +65,80 @@ type PickerProps = {
   onChange: (options: GeneratorOptions) => void;
 };
 
+function StartingColorField({ options, onChange, base }: PickerProps & { base: Swatch }) {
+  const [draft, setDraft] = useState<string>();
+  const [error, setError] = useState(false);
+  const hex = normalizeHex(base.srgb.background)!;
+
+  function cancel() {
+    setDraft(undefined);
+    setError(false);
+  }
+
+  function apply(value: string) {
+    const startingColor = parseStartingColor(value);
+    if (!startingColor) {
+      setError(true);
+      return;
+    }
+    cancel();
+    const { hueAngle, chromaValue } = startingColor;
+    onChange({ ...options, startingColor, hueAngle, chromaValue });
+  }
+
+  return (
+    <div>
+      <div className={styles.scale}>
+        <div>
+          <label htmlFor="startingHex">Starting color</label>
+          <span className={styles.range} aria-live="polite">Primary {base.level}</span>
+        </div>
+        <div className={styles.hex}>
+          <input type="color" aria-label="Choose starting color" title="Choose starting color"
+            value={hex} onChange={e => apply(e.target.value)} />
+          <input id="startingHex" type="text" autoComplete="off" spellCheck={false}
+            aria-describedby="hexHint" aria-invalid={error}
+            value={draft ?? hex.toUpperCase()}
+            onFocus={e => e.currentTarget.select()}
+            onChange={e => {
+              const value = e.target.value;
+              // Wait for blur or Enter before treating three typed digits as shorthand.
+              if (/^#?[a-f0-9]{6}$/i.test(value.trim())) {
+                apply(value);
+              } else {
+                setDraft(value);
+                setError(!/^#?[a-f0-9]{0,6}$/i.test(value.trim()));
+              }
+            }}
+            onPaste={e => {
+              const value = e.clipboardData.getData("text");
+              if (normalizeHex(value)) {
+                e.preventDefault();
+                apply(value);
+              }
+            }}
+            onBlur={() => {
+              if (draft && normalizeHex(draft)) apply(draft);
+              else cancel();
+            }}
+            onKeyDown={e => {
+              if (e.key === "Enter" && draft !== undefined) apply(draft);
+              if (e.key === "Escape") cancel();
+            }} />
+        </div>
+      </div>
+      <div id="hexHint" role="status" className={styles.note}>
+        {error && "Enter a 3- or 6-digit hex color, such as #2563EB."}
+      </div>
+    </div>
+  );
+}
+
 // Match the tab order to the clockwise positions, starting next to Primary.
 const clockwise = [...harmonyOptions].sort((a, b) => rotatedHue(0, a.angle) - rotatedHue(0, b.angle));
 
-function HarmonyWheel({ options, onChange, gamut }: PickerProps & { gamut: Gamut }) {
-  const { hueAngle, chromaValue, selectedAngles } = options;
+function HarmonyWheel({ options, onChange, gamut, base }: PickerProps & { gamut: Gamut; base: Swatch }) {
+  const { hueAngle, chromaValue, selectedAngles, startingColor } = options;
   const [hovered, setHovered] = useState<number>();
   const [focused, setFocused] = useState<number>();
   const preview = clockwise.find(({ angle }) => angle === (hovered ?? focused));
@@ -78,7 +147,8 @@ function HarmonyWheel({ options, onChange, gamut }: PickerProps & { gamut: Gamut
   const slices = useMemo(() => {
     const styles: Record<number, CSSProperties> = {};
     for (const { angle } of [{ angle: 0 }, ...clockwise]) {
-      const pair = previewSwatch(chromaValue, rotatedHue(hueAngle, angle))[gamut];
+      const pair = angle === 0 ? base[gamut]
+        : previewSwatch(chromaValue, rotatedHue(hueAngle, angle), startingColor?.lightness)[gamut];
       styles[angle] = {
         "--angle": `${angle}deg`,
         "--preview": pair.background,
@@ -86,11 +156,11 @@ function HarmonyWheel({ options, onChange, gamut }: PickerProps & { gamut: Gamut
       } as CSSProperties;
     }
     return styles;
-  }, [chromaValue, hueAngle, gamut]);
+  }, [base, chromaValue, hueAngle, gamut, startingColor]);
 
   return (
     <div className={styles.wheel} role="group" aria-label="Harmonies">
-      <span className={styles.slice} style={slices[0]} title={`Primary, hue ${hueAngle}°`}>
+      <span className={styles.slice} style={slices[0]} title={`Primary, hue ${Math.round(hueAngle)}°`}>
         <span>Base</span>
       </span>
       {clockwise.map(({ type, label, angle }) => {
@@ -98,7 +168,7 @@ function HarmonyWheel({ options, onChange, gamut }: PickerProps & { gamut: Gamut
         const offset = formatOffset(angle);
         return (
           <button key={angle} type="button" className={styles.slice} style={slices[angle]}
-            aria-pressed={checked} aria-label={`${label} ${offset}, hue ${rotatedHue(hueAngle, angle)}°`}
+            aria-pressed={checked} aria-label={`${label} ${offset}, hue ${rotatedHue(Math.round(hueAngle), angle)}°`}
             onPointerMove={() => setHovered(angle)} onPointerLeave={() => setHovered(undefined)}
             onFocus={() => {
               setHovered(undefined);
@@ -113,7 +183,7 @@ function HarmonyWheel({ options, onChange, gamut }: PickerProps & { gamut: Gamut
       <div className={styles.hub} aria-hidden="true">
         <strong>{preview?.label ?? "Harmonies"}</strong>
         <span>{preview
-          ? `${formatOffset(preview.angle)} → ${rotatedHue(hueAngle, preview.angle)}°`
+          ? `${formatOffset(preview.angle)} → ${rotatedHue(Math.round(hueAngle), preview.angle)}°`
           : "Select a color"}</span>
       </div>
     </div>
@@ -146,22 +216,25 @@ function HarmonyPresets({ options, onChange }: PickerProps) {
   );
 }
 
-export function ColorPickerForm({ options, onChange, gamut, supportsP3, onGamutChange }: PickerProps & {
+export function ColorPickerForm({ options, onChange, gamut, primary, supportsP3, onGamutChange }: PickerProps & {
+  primary: ISwatchPalette;
   gamut: Gamut;
   supportsP3?: boolean;
   onGamutChange: (gamut: Gamut) => void;
 }) {
   const { hueAngle, chromaValue, scale } = options;
   const step = shadeSteps[scale];
+  const base = primary.swatches.find(swatch => swatch.level === (primary.startingLevel ?? 500))!;
 
   return (
     <section className={`card ${styles.settings}`} aria-label="Palette settings">
       <div className={styles.sliders}>
+        <StartingColorField options={options} onChange={onChange} base={base} />
         <Slider name="hueAngle" label="Hue" value={hueAngle} min={0} max={360}
           track={hueGradient} onChange={hueAngle => onChange({ ...options, hueAngle })} />
         <Slider name="chromaValue" label="Chroma" value={chromaValue}
-          min={0} max={0.3} step={0.01}
-          track={`linear-gradient(to right, oklch(75% 0 0), oklch(62% 0.30 ${hueAngle}))`}
+          min={0} max={0.33} step={0.001}
+          track={`linear-gradient(to right, oklch(75% 0 0), oklch(62% 0.33 ${hueAngle}))`}
           onChange={chromaValue => onChange({ ...options, chromaValue })} />
         <div className={styles.scale}>
           <div>
@@ -196,7 +269,7 @@ export function ColorPickerForm({ options, onChange, gamut, supportsP3, onGamutC
           </div>
         </div>
       </div>
-      <HarmonyWheel options={options} onChange={onChange} gamut={gamut} />
+      <HarmonyWheel options={options} onChange={onChange} gamut={gamut} base={base} />
       <HarmonyPresets options={options} onChange={onChange} />
     </section>
   );

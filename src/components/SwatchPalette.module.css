@@ -43,6 +43,14 @@
 .color b { font: 600 1.15rem Geist, sans-serif; }
 .color svg { stroke-width: 2.5; }
 .level { display: block; margin-top: 10px; }
+.marker {
+  position: absolute;
+  bottom: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-inline: 5px solid transparent;
+  border-bottom: 6px solid var(--ink);
+}
 button[aria-checked=true] .color::after {
   content: "";
   position: absolute;

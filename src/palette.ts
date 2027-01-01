@@ -14,6 +14,7 @@ export function nearestShade(level: number, scale: ShadeScale) {
 type PaletteOptions = {
   hueAngle: number;
   chromaValue: number;
+  startingColor?: StartingColor;
   enabledHarmonyTypes?: readonly IHarmonyType[];
   selectedAngles?: HarmonySelection;
 } & (
@@ -127,13 +128,51 @@ const white = new Color("#fff");
 const black = new Color("#000");
 const minLightness = 0.1;
 const maxLightness = 0.98;
+const midpoint = (minLightness + maxLightness) / 2;
+
+export type StartingColor = {
+  hex: string;
+  lightness: number;
+  hueAngle: number;
+  chromaValue: number;
+};
+
+export function normalizeHex(input: string): string | undefined {
+  const digits = input.trim().replace(/^#/, "").toLowerCase();
+  if (!/^(?:[a-f0-9]{3}|[a-f0-9]{6})$/.test(digits)) return;
+  return "#" + (digits.length === 3 ? digits.replace(/./g, "$&$&") : digits);
+}
+
+export function parseStartingColor(input: string): StartingColor | undefined {
+  const hex = normalizeHex(input);
+  if (!hex) return;
+  const [lightness, chroma, hue] = new Color(hex).to("oklch").coords;
+  return {
+    hex,
+    lightness: Math.min(lightness, 1),
+    hueAngle: Number.isFinite(hue) ? hue : 0,
+    chromaValue: Number.isFinite(hue) ? chroma : 0,
+  };
+}
+
+export function startingLevel(color: StartingColor, scale: ShadeScale) {
+  return nearestShade(1000 * (maxLightness - color.lightness) / (maxLightness - minLightness), scale);
+}
+
+// Interpolate each side separately so the source shade keeps its exact lightness.
+function anchoredLightness(level: number, anchor: number, lightness: number) {
+  if (level === anchor) return lightness;
+  return level < anchor
+    ? lightness + (maxLightness - lightness) * (anchor - level) / anchor
+    : lightness + (minLightness - lightness) * (level - anchor) / (1000 - anchor);
+}
 
 export function rotatedHue(hue: number, offset: number) {
   return (((hue + offset) % 360) + 360) % 360;
 }
 
-export function previewSwatch(chroma: number, hue: number) {
-  return makeSwatch(500, (minLightness + maxLightness) / 2, chroma, hue);
+export function previewSwatch(chroma: number, hue: number, lightness = midpoint) {
+  return makeSwatch(500, lightness, chroma, hue);
 }
 
 function textColor(background: Color): ColorPair["text"] {
@@ -188,6 +227,7 @@ export function makeSwatch(
 export function generatePalettes({
   hueAngle,
   chromaValue,
+  startingColor,
   scale = "standard",
   numSwatches,
   enabledHarmonyTypes = [],
@@ -209,6 +249,7 @@ export function generatePalettes({
   const intervals = numSwatches === undefined ? 1000 / shadeSteps[scale] : numSwatches - 1;
   const first = numSwatches === undefined ? 1 : 0;
   const step = (maxLightness - minLightness) / intervals;
+  const anchor = startingColor && numSwatches === undefined ? startingLevel(startingColor, scale) : undefined;
   const palettes: ISwatchPalette[] = [];
 
   for (const [offset, roles] of Object.entries(harmonies)) {
@@ -225,13 +266,27 @@ export function generatePalettes({
     const swatches = Array.from({ length: numSwatches ?? intervals - 1 }, (_, index) => {
       const i = first + index;
       const level = Math.round((i * 1000) / intervals);
-      const lightness = minLightness + (intervals - i) * step;
+      const lightness = startingColor && anchor !== undefined
+        ? anchoredLightness(level, anchor, startingColor.lightness)
+        : minLightness + (intervals - i) * step;
+      if (angleOffset === 0 && level === anchor && startingColor &&
+          hueAngle === startingColor.hueAngle && chromaValue === startingColor.chromaValue) {
+        // The source fits both gamuts. Skip gamut mapping at the sRGB boundary.
+        const text = textColor(new Color(startingColor.hex));
+        const oklch = new Color("oklch", [lightness, chromaValue, hue]).toString({ precision: 12 });
+        return {
+          level,
+          srgb: { background: startingColor.hex, text },
+          p3: { background: oklch, text },
+        };
+      }
       return makeSwatch(level, lightness, chromaValue, hue);
     });
 
     const label = active.map(({ type }) => type === "primary" ? "Primary" : names[type]).join(" / ");
     palettes.push({
       angleOffset,
+      ...(angleOffset === 0 && anchor !== undefined ? { startingLevel: anchor } : {}),
       label: angleOffset ? label + " " + formatOffset(signedOffset(angleOffset)) : label,
       cssIdentifier: active[0].id,
       aliases: active.slice(1).map(({ id }) => id),

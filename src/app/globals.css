@@ -24,41 +24,84 @@
   --selected: light-dark(white, #4c524a);
   --focus: light-dark(#285fbb, #9bc6ff);
   --mono: "Geist Mono", ui-monospace, monospace;
-  font: 16px/1.5 Geist, system-ui, sans-serif;
+  font:
+    16px/1.5 Geist,
+    system-ui,
+    sans-serif;
   background: var(--paper);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
 }
 
-:root[data-theme="dark"] { color-scheme: dark; }
-:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
 
-*, *::before, *::after { box-sizing: border-box; }
-body, p, h1, h2, h3 { margin: 0; }
-h1, h2, h3 { line-height: 1.15; }
-h2 { letter-spacing: -.035em; font-weight: 630; font-size: 1.35rem; }
-a { color: var(--ink); text-underline-offset: 3px; }
-button, input, textarea { font: inherit; color: inherit; }
-svg { flex-shrink: 0; }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body,
+p,
+h1,
+h2,
+h3 {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  line-height: 1.15;
+}
+h2 {
+  letter-spacing: -0.035em;
+  font-weight: 630;
+  font-size: 1.35rem;
+}
+a {
+  color: var(--ink);
+  text-underline-offset: 3px;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+svg {
+  flex-shrink: 0;
+}
 button {
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: .5rem;
+  gap: 0.5rem;
   background: none;
   border: none;
   position: relative;
   cursor: pointer;
   border-radius: 8px;
-  font-size: .9rem;
+  font-size: 0.9rem;
   font-weight: 550;
   line-height: 1.25;
   -webkit-tap-highlight-color: transparent;
 }
-button:disabled { opacity: .38; cursor: default; }
-:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
-button:focus-visible { z-index: 2; }
+button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+button:focus-visible {
+  z-index: 2;
+}
 .card {
   background: var(--card);
   border: 1px solid var(--line);
@@ -66,8 +109,15 @@ button:focus-visible { z-index: 2; }
   border-radius: 16px;
   box-shadow: 0 2px 4px #101a1203;
 }
-.quiet { min-height: 40px; padding: 0 10px; color: var(--muted); }
-.quiet:hover { background: var(--subtle); color: var(--ink); }
+.quiet {
+  min-height: 40px;
+  padding: 0 10px;
+  color: var(--muted);
+}
+.quiet:hover {
+  background: var(--subtle);
+  color: var(--ink);
+}
 .solid {
   color: var(--paper);
   background: var(--ink);
@@ -76,7 +126,9 @@ button:focus-visible { z-index: 2; }
   border-radius: 9px;
   font-weight: 580;
 }
-.solid:hover { opacity: .86; }
+.solid:hover {
+  opacity: 0.86;
+}
 .segment {
   display: inline-flex;
   gap: 2px;
@@ -86,21 +138,27 @@ button:focus-visible { z-index: 2; }
 }
 .segment button {
   color: var(--muted);
-  font-size: .8125rem;
+  font-size: 0.8125rem;
   gap: 6px;
   padding: 0 11px;
   min-height: 30px;
   border-radius: 7px;
 }
-.segment button:hover { color: var(--ink); }
-.segment button[aria-pressed=true] {
+.segment button:hover {
+  color: var(--ink);
+}
+.segment button[aria-pressed="true"] {
   color: var(--ink);
   background: var(--selected);
-  box-shadow: 0 1px 3px #171b1620, 0 0 0 1px #171b1608;
+  box-shadow:
+    0 1px 3px #171b1620,
+    0 0 0 1px #171b1608;
 }
 .theme {
   justify-content: flex-start;
-  flex: 0 0 64px;
+  width: 64px;
+  flex-shrink: 0;
+  vertical-align: middle;
   padding: 6px;
   border-radius: 24px;
   background: var(--track);
@@ -111,10 +169,19 @@ button:focus-visible { z-index: 2; }
   background: var(--card);
   box-shadow: 0 1px 3px #0003;
 }
-.theme[aria-checked=true] svg { transform: translateX(100%); }
-.theme:hover svg { box-shadow: 0 0 0 1px var(--muted); }
+.theme[aria-checked="true"] svg {
+  transform: translateX(100%);
+}
+.theme:hover svg {
+  box-shadow: 0 0 0 1px var(--muted);
+}
 @media (prefers-reduced-motion: no-preference) {
-  .theme svg { transition: transform 150ms ease; }
+  .theme svg {
+    transition: transform 150ms ease;
+  }
+}
+.feedback:empty {
+  display: none;
 }
 .feedback:not(:empty) {
   position: absolute;
@@ -122,13 +189,22 @@ button:focus-visible { z-index: 2; }
   right: 0;
   background: var(--ink);
   color: var(--card);
-  font: 550 .8rem/1.4 Geist, system-ui, sans-serif;
+  font:
+    550 0.8rem/1.4 Geist,
+    system-ui,
+    sans-serif;
   white-space: nowrap;
   padding: 5px 10px;
   border-radius: 6px;
   z-index: 3;
 }
 @media (max-width: 600px) {
-  .card { border-radius: 13px; }
-  .segment button { min-width: 35px; padding: 0 8px; min-height: 32px; }
+  .card {
+    border-radius: 13px;
+  }
+  .segment button {
+    min-width: 35px;
+    padding: 0 8px;
+    min-height: 32px;
+  }
 }

@@ -35,6 +35,35 @@
   letter-spacing: normal;
 }
 .scale button { min-width: 6.25rem; }
+.hex {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 4px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font: 500 .925rem var(--mono);
+}
+.hex input {
+  background: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  height: 32px;
+  border-radius: 5px;
+}
+.hex input[type="color"] {
+  cursor: pointer;
+  width: 32px;
+  overflow: hidden;
+}
+.hex input::-webkit-color-swatch-wrapper { padding: 0; }
+.hex input::-webkit-color-swatch { border: 1px solid #8884; border-radius: 5px; }
+.hex input::-moz-color-swatch { border: 1px solid #8884; border-radius: 5px; }
+.hex input[type="text"] { width: 8ch; }
+.hex:has(input[type="text"]:focus) { outline: 2px solid var(--focus); outline-offset: 1px; }
+.hex input[type="text"]:focus { outline: none; }
 .note:not(:empty) {
   display: flex;
   align-items: flex-start;

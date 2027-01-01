@@ -2,8 +2,38 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { configurationHash, defaults, defaultView, parseConfiguration, withOptions } from "../src/configuration.ts";
 import {
-  generatePalettes, harmonyOptions, harmonyPresets, paletteCss, presetState, toggleHarmony, togglePreset,
+  generatePalettes, harmonyOptions, harmonyPresets, paletteCss, parseStartingColor, presetState, toggleHarmony, togglePreset,
 } from "../src/palette.ts";
+
+test("starting colors select the source shade and preserve display and harmony preferences", () => {
+  const original = parseConfiguration("#angles=180&grid=0&text=180&shades=0:300,180:800&gamut=p3");
+  const startingColor = parseStartingColor("abc");
+  const { hueAngle, chromaValue } = startingColor;
+  const config = withOptions(original, { ...original.options, hueAngle, chromaValue, startingColor });
+  assert.deepEqual(config.views[0], { level: 200, grid: true, showText: false });
+  assert.deepEqual(config.views[180], original.views[180]);
+  assert.equal(configurationHash(config), "#hex=aabbcc&angles=180&grid=0&text=180&shades=180:800&gamut=p3");
+  assert.deepEqual(parseConfiguration(configurationHash(config)), config);
+  const fine = withOptions(config, { ...config.options, scale: "fine" });
+  assert.equal(fine.views[0].level, 200);
+  const white = parseConfiguration("#hex=fff");
+  assert.equal(white.views[0].level, 100);
+  assert.equal(withOptions(white, { ...white.options, scale: "fine" }).views[0].level, 50);
+  assert.deepEqual(parseConfiguration("#hex=invalid"), defaults);
+});
+
+test("slider edits and inspecting a different shade survive sharing a hex-based palette", () => {
+  const config = parseConfiguration("#hex=1e3a8a&shades=0:500");
+  assert.equal(config.views[0].level, 500);
+  const edited = withOptions(config, { ...config.options, hueAngle: 190, chromaValue: 0.123 });
+  const restored = parseConfiguration(configurationHash(edited));
+  assert.deepEqual(restored, edited);
+  const [primary] = generatePalettes(restored.options);
+  const swatch = primary.swatches.find(s => s.level === primary.startingLevel);
+  assert.notEqual(swatch.srgb.background, "#1e3a8a");
+  assert.equal(primary.startingLevel, 700);
+  assert.equal(withOptions(restored, { ...restored.options, scale: "fine" }).views[0].level, 500);
+});
 
 test("preset buttons round-trip through wheel angles and can clear the same set", () => {
   const expected = {

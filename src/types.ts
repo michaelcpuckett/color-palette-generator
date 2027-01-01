@@ -25,6 +25,7 @@ export type Swatch = {
 export type ISwatchPalette = {
   label: string;
   angleOffset: number;
+  startingLevel?: number;
   cssIdentifier: string;
   aliases: string[];
   swatches: Swatch[];

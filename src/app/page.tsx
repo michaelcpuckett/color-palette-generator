@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { ColorPickerForm } from "@/components/ColorPickerForm";
 import { CopyButton, Icon, ThemeToggle } from "@/components/Controls";
 import { PalettePreview } from "@/components/PalettePreview";
@@ -18,6 +17,7 @@ import {
   rotatedHue,
   signedOffset,
 } from "@/palette";
+import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import styles from "./page.module.css";
 import { useConfiguration } from "./useConfiguration";
@@ -41,14 +41,16 @@ function About({ hue }: { hue: number }) {
   return (
     <div className={styles.about}>
       <p>
-        Choose a hue and a maximum chroma. Each palette uses evenly spaced OKLCH
-        lightness steps. The generator keeps hue and lightness fixed and reduces
-        chroma only as needed for each display gamut.
+        Paste a hex color or select the color chip to open the picker. The
+        triangle marks your exact starting color in the Primary palette. Adjust
+        Hue or Chroma to explore variations at the same lightness.
       </p>
       <p>
         Standard gives you nine shades from 100 to 900. Fine adds a shade
-        between each pair, plus 50 and 950. Shared shades keep the same colors
-        in both scales.
+        between each pair, plus 50 and 950. Each scale places your starting
+        color at the closest shade by OKLCH lightness, then spaces the lighter
+        and darker shades evenly on either side. Chroma is reduced as needed for
+        each display gamut.
       </p>
       <p>
         Color preview switches between sRGB hex and Display P3 values expressed
@@ -208,9 +210,17 @@ export default function Home() {
       <style>{previewCss}</style>
       <header>
         <div className={styles.topbar}>
-          <div className={styles.brand}>
-            <Image src="/icon.svg" alt="" width={38} height={34} unoptimized />
-            OKLCH
+          <div
+            style={{
+              flexGrow: 1,
+            }}
+          >
+            <ThemeToggle
+              theme={theme}
+              onChange={(mode) =>
+                update((previous) => ({ ...previous, theme: mode }))
+              }
+            />
           </div>
           <CopyButton
             className={`quiet ${styles.link}`}
@@ -220,20 +230,27 @@ export default function Home() {
           >
             <span>Copy link</span>
           </CopyButton>
-          <button className="quiet" onClick={() => openPanel("about")}>
-            <Icon name="info" size={16} />
-            About
-          </button>
-          <ThemeToggle
-            theme={theme}
-            onChange={(mode) =>
-              update((previous) => ({ ...previous, theme: mode }))
-            }
-          />
         </div>
         <div className={styles.intro}>
           <div>
-            <h1>Color palette generator</h1>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "0.5rem",
+              }}
+            >
+              <div className={styles.brand}>
+                <Image
+                  src="/icon.svg"
+                  alt=""
+                  width={48}
+                  height={43}
+                  unoptimized
+                />
+              </div>
+              <h1>Color palette generator</h1>
+            </div>
             <p>
               Create harmonious color scales and export them as CSS variables.
             </p>
@@ -253,6 +270,7 @@ export default function Home() {
 
       <ColorPickerForm
         options={options}
+        primary={palettes[0]}
         onChange={(next) => update((previous) => withOptions(previous, next))}
         gamut={gamut}
         supportsP3={supportsP3}
@@ -268,12 +286,22 @@ export default function Home() {
             gamut={gamut}
             view={views[signedOffset(palette.angleOffset)] ?? defaultView}
             onChange={changeView}
-            hue={rotatedHue(options.hueAngle, palette.angleOffset)}
+            hue={rotatedHue(Math.round(options.hueAngle), palette.angleOffset)}
           />
         ))}
         <PalettePreview palettes={palettes} views={views} />
       </div>
-
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "flex-end",
+          marginTop: "20px",
+        }}
+      >
+        <button className="quiet" onClick={() => openPanel("about")}>
+          Learn More
+        </button>
+      </div>
       <dialog
         ref={dialog}
         aria-labelledby="panel-heading"

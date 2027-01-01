@@ -1,9 +1,12 @@
-import { harmonyOptions, nearestShade, type ShadeScale } from "./palette.ts";
+import {
+  harmonyOptions, nearestShade, parseStartingColor, startingLevel, type ShadeScale, type StartingColor,
+} from "./palette.ts";
 import type { Gamut, HarmonySelection } from "./types";
 
 export type GeneratorOptions = {
   hueAngle: number;
   chromaValue: number;
+  startingColor?: StartingColor;
   scale: ShadeScale;
   selectedAngles: HarmonySelection;
 };
@@ -31,7 +34,8 @@ function activeAngles(selection: HarmonySelection) {
 }
 
 export function withOptions(config: Configuration, options: GeneratorOptions): Configuration {
-  if (options.selectedAngles === config.options.selectedAngles && options.scale === config.options.scale) {
+  const changedColor = options.startingColor !== config.options.startingColor;
+  if (!changedColor && options.selectedAngles === config.options.selectedAngles && options.scale === config.options.scale) {
     return { ...config, options };
   }
   // Removing a palette also removes its inspector settings from the bookmark.
@@ -40,15 +44,22 @@ export function withOptions(config: Configuration, options: GeneratorOptions): C
     const view = config.views[angle];
     if (view) views[angle] = { ...view, level: nearestShade(view.level, options.scale) };
   }
+  const previous = config.options.startingColor;
+  if (options.startingColor && (changedColor ||
+      (previous && config.views[0]?.level === startingLevel(previous, config.options.scale)))) {
+    views[0] = { ...(views[0] ?? defaultView), level: startingLevel(options.startingColor, options.scale) };
+  }
   return { ...config, options, views };
 }
 
 export function configurationHash({ options, views, theme, gamut }: Configuration): string {
-  const { hueAngle, chromaValue, scale, selectedAngles } = options;
+  const { hueAngle, chromaValue, scale, selectedAngles, startingColor } = options;
   const angles = activeAngles(selectedAngles);
   const fields = new URLSearchParams();
-  if (hueAngle !== defaults.options.hueAngle) fields.set("hue", String(hueAngle));
-  if (chromaValue !== defaults.options.chromaValue) fields.set("chroma", String(chromaValue));
+  if (startingColor) fields.set("hex", startingColor.hex.slice(1));
+  const base = startingColor ?? defaults.options;
+  if (hueAngle !== base.hueAngle) fields.set("hue", String(hueAngle));
+  if (chromaValue !== base.chromaValue) fields.set("chroma", String(chromaValue));
   if (scale !== defaults.options.scale) fields.set("scale", scale);
   if (angles.length) fields.set("angles", angles.join(","));
 
@@ -57,7 +68,8 @@ export function configurationHash({ options, views, theme, gamut }: Configuratio
   const text = offsets.filter(angle => views[angle]?.showText ?? defaultView.showText);
   const shades = offsets.flatMap(angle => {
     const level = views[angle]?.level ?? defaultView.level;
-    return level === defaultView.level ? [] : [angle + ":" + level];
+    const initial = angle === 0 && startingColor ? startingLevel(startingColor, scale) : defaultView.level;
+    return level === initial ? [] : [angle + ":" + level];
   });
   if (grid.length) fields.set("grid", grid.join(","));
   if (text.length !== offsets.length) fields.set("text", text.join(",") || "none");
@@ -76,7 +88,7 @@ export function parseConfiguration(hash: string): Configuration {
     if (!raw || !/^\d+(?:\.\d+)?$/.test(raw)) return fallback;
     const value = Number(raw);
     if (value < min || value > max) return fallback;
-    return key === "chroma" ? Number(value.toFixed(2)) : Math.round(value);
+    return key === "chroma" ? Number(value.toFixed(3)) : Math.round(value);
   }
 
   // Only accept known rotations, once each, in the same order as the controls.
@@ -91,6 +103,8 @@ export function parseConfiguration(hash: string): Configuration {
   // Map old slider bookmarks to the closer of 9 and 19 shades, preferring Standard on ties.
   const fine = fields.has("scale") ? fields.get("scale") === "fine" : number("swatches", 3, 41, 9) > 14;
   const scale = fine ? "fine" : "standard";
+  const startingColor = parseStartingColor(fields.get("hex") ?? "");
+  const base = startingColor ?? defaults.options;
   const grid = list("grid");
   const text = list("text");
   // Existing links list the palettes with text. An omitted list now means all of them.
@@ -103,10 +117,11 @@ export function parseConfiguration(hash: string): Configuration {
   }
   const views: Configuration["views"] = {};
   for (const angle of offsets) {
-    const level = nearestShade(shades.get(angle) ?? defaultView.level, scale);
+    const initial = angle === 0 && startingColor ? startingLevel(startingColor, scale) : defaultView.level;
+    const level = nearestShade(shades.get(angle) ?? initial, scale);
     const isGrid = grid.has(String(angle));
     const showText = explicitText ? text.has(String(angle)) : defaultView.showText;
-    if (level !== defaultView.level || isGrid || showText !== defaultView.showText) {
+    if ((angle === 0 && startingColor) || level !== defaultView.level || isGrid || showText !== defaultView.showText) {
       views[angle] = { level, grid: isGrid, showText };
     }
   }
@@ -114,8 +129,9 @@ export function parseConfiguration(hash: string): Configuration {
   const gamut = fields.get("gamut");
   return {
     options: {
-      hueAngle: number("hue", 0, 360, defaults.options.hueAngle),
-      chromaValue: number("chroma", 0, 0.3, defaults.options.chromaValue),
+      ...(startingColor && { startingColor }),
+      hueAngle: number("hue", 0, 360, base.hueAngle),
+      chromaValue: number("chroma", 0, 0.33, base.chromaValue),
       scale,
       selectedAngles,
     },
