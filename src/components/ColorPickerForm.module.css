@@ -34,12 +34,13 @@
   color: var(--muted);
   letter-spacing: normal;
 }
-.scale button { min-width: 6.25rem; }
+.scale [role="group"] button { min-width: 6.25rem; }
+.brandLabel { flex: 1 1 0; }
 .hex {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 10px 4px 4px;
+  padding: 4px;
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 9px;
@@ -58,10 +59,31 @@
   width: 32px;
   overflow: hidden;
 }
+.picker { display: grid; place-items: center; border-radius: 5px; }
+.picker > * { grid-area: 1 / 1; }
+.picker:has(svg) { color: var(--muted); background: var(--subtle); }
+.picker:hover { color: var(--ink); }
+.picker svg { pointer-events: none; }
+.picker:has(svg) input { opacity: 0; }
+.picker:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
 .hex input::-webkit-color-swatch-wrapper { padding: 0; }
 .hex input::-webkit-color-swatch { border: 1px solid #8884; border-radius: 5px; }
 .hex input::-moz-color-swatch { border: 1px solid #8884; border-radius: 5px; }
 .hex input[type="text"] { width: 8ch; }
+.hex input::placeholder {
+  font: 500 .875rem Geist, system-ui, sans-serif;
+  color: var(--muted);
+  opacity: 1;
+}
+.hex:not(:has(button)) input[type="text"] { width: calc(8ch + 40px); }
+.hex button {
+  width: 32px;
+  height: 32px;
+  border-radius: 5px;
+  color: var(--muted);
+}
+.hex button:hover { color: var(--ink); background: var(--subtle); }
+.hex button[aria-pressed=true] { color: var(--card); background: var(--ink); }
 .hex:has(input[type="text"]:focus) { outline: 2px solid var(--focus); outline-offset: 1px; }
 .hex input[type="text"]:focus { outline: none; }
 .note:not(:empty) {
@@ -114,6 +136,9 @@
   border-radius: 20px;
   cursor: pointer;
 }
+.control:has(:disabled) { color: var(--muted); }
+.control input:disabled { cursor: not-allowed; }
+.control input[type="range"]:disabled { opacity: .5; }
 .control input[type="range"]::-webkit-slider-runnable-track {
   height: 9px;
   background: var(--fill);
@@ -254,7 +279,7 @@ button.slice:focus-visible::before {
   .control label, .scale { font-size: .88rem; }
 }
 @media (max-width: 460px), (min-width: 701px) and (max-width: 770px) {
-  .scale button { min-width: 0; }
+  .scale [role="group"] button { min-width: 0; }
 }
 @media (max-width: 430px) {
   .presets button { font-size: .8125rem; gap: 5px; padding-inline: 8px; }

@@ -58,6 +58,34 @@ test("the source hex remains exact in both gamuts with ordered shades and matchi
   }
 });
 
+test("locking keeps every shade and harmony based on the brand hue and chroma", () => {
+  const startingColor = parseStartingColor("#2563EB");
+  for (const scale of ["standard", "fine"]) {
+    const options = { startingColor, scale, selectedAngles: { complementary: [180] } };
+    const original = generatePalettes({ ...options, hueAngle: startingColor.hueAngle, chromaValue: startingColor.chromaValue });
+    const edited = { ...options, hueAngle: 83, chromaValue: 0.18 };
+    const locked = generatePalettes(edited);
+    const free = generatePalettes({ ...edited, startingColor: { ...startingColor, locked: false } });
+    assert.equal(locked[0].startingLevel, 500);
+    assert.deepEqual(locked, original);
+    assert.equal(paletteCss(locked), paletteCss(original));
+    assert.notDeepEqual(locked[0], free[0]);
+    assert.notDeepEqual(locked[1], free[1]);
+  }
+});
+
+test("neutral colors and exact opposite hue edits keep a valid locked palette", () => {
+  for (const hex of ["#ffffff", "#000000", "#808080", "#2563eb", "#ff00ff"]) {
+    const startingColor = parseStartingColor(hex);
+    const [primary] = generatePalettes({
+      startingColor, scale: "fine", hueAngle: rotatedHue(startingColor.hueAngle, 180),
+      chromaValue: startingColor.chromaValue || 0.2,
+    });
+    assert.equal(primary.swatches.find(s => s.level === primary.startingLevel).srgb.background, hex);
+    assert.doesNotMatch(paletteCss([primary]), /NaN|Infinity/);
+  }
+});
+
 test("Fine adds half steps without changing Standard shades or exporting endpoints", () => {
   const options = { hueAngle: 210, chromaValue: 0.23, selectedAngles: { complementary: [180] } };
   const standard = generatePalettes(options);

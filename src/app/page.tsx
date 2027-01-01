@@ -41,9 +41,10 @@ function About({ hue }: { hue: number }) {
   return (
     <div className={styles.about}>
       <p>
-        Paste a hex color or select the color chip to open the picker. The
-        triangle marks your exact starting color in the Primary palette. Adjust
-        Hue or Chroma to explore variations at the same lightness.
+        Paste a hex color or use the color picker to lock your brand color.
+        The triangle marks its exact shade in the Primary palette. You can
+        still choose harmonies and change the shade scale. Select the lock
+        to edit Hue and Chroma.
       </p>
       <p>
         Standard gives you nine shades from 100 to 900. Fine adds a shade

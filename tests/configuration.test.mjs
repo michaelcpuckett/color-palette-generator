@@ -22,8 +22,8 @@ test("starting colors select the source shade and preserve display and harmony p
   assert.deepEqual(parseConfiguration("#hex=invalid"), defaults);
 });
 
-test("slider edits and inspecting a different shade survive sharing a hex-based palette", () => {
-  const config = parseConfiguration("#hex=1e3a8a&shades=0:500");
+test("unlocked slider edits and inspecting a different shade survive sharing a hex-based palette", () => {
+  const config = parseConfiguration("#hex=1e3a8a&lock=0&shades=0:500");
   assert.equal(config.views[0].level, 500);
   const edited = withOptions(config, { ...config.options, hueAngle: 190, chromaValue: 0.123 });
   const restored = parseConfiguration(configurationHash(edited));
@@ -33,6 +33,28 @@ test("slider edits and inspecting a different shade survive sharing a hex-based 
   assert.notEqual(swatch.srgb.background, "#1e3a8a");
   assert.equal(primary.startingLevel, 700);
   assert.equal(withOptions(restored, { ...restored.options, scale: "fine" }).views[0].level, 500);
+});
+
+test("brand colors lock on entry and keep their lock state when shared, including after edits", () => {
+  assert.equal(defaults.options.startingColor, undefined);
+  assert.equal(parseStartingColor("2563eb").locked, true);
+  const initial = parseConfiguration("#hex=2563eb&angles=180&shades=0:800");
+  assert.equal(initial.options.startingColor.locked, true);
+  const blocked = withOptions(initial, { ...initial.options, hueAngle: 83, chromaValue: 0.2 });
+  assert.deepEqual(blocked, initial);
+  assert.deepEqual(parseConfiguration("#hex=2563eb&lock=1&hue=83&chroma=0.2&angles=180&shades=0:800"), initial);
+  const unlocked = withOptions(initial, {
+    ...initial.options, startingColor: { ...initial.options.startingColor, locked: false },
+  });
+  const edited = withOptions(unlocked, { ...unlocked.options, hueAngle: 83, chromaValue: 0.2 });
+  assert.deepEqual(unlocked.views, initial.views);
+  for (const state of [initial, edited, unlocked, parseConfiguration("#hex=2563eb&lock=0")]) {
+    const restored = parseConfiguration(configurationHash(state));
+    assert.deepEqual(restored, state);
+    assert.equal(paletteCss(generatePalettes(restored.options)), paletteCss(generatePalettes(state.options)));
+  }
+  assert.deepEqual(parseConfiguration("#hex=2563eb&hue=83&chroma=0.2&angles=180&shades=0:800"), edited);
+  assert.deepEqual(parseConfiguration("#lock=1"), defaults);
 });
 
 test("preset buttons round-trip through wheel angles and can clear the same set", () => {

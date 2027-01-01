@@ -132,6 +132,7 @@ const midpoint = (minLightness + maxLightness) / 2;
 
 export type StartingColor = {
   hex: string;
+  locked: boolean;
   lightness: number;
   hueAngle: number;
   chromaValue: number;
@@ -149,6 +150,7 @@ export function parseStartingColor(input: string): StartingColor | undefined {
   const [lightness, chroma, hue] = new Color(hex).to("oklch").coords;
   return {
     hex,
+    locked: true,
     lightness: Math.min(lightness, 1),
     hueAngle: Number.isFinite(hue) ? hue : 0,
     chromaValue: Number.isFinite(hue) ? chroma : 0,
@@ -233,6 +235,11 @@ export function generatePalettes({
   enabledHarmonyTypes = [],
   selectedAngles = {},
 }: PaletteOptions): ISwatchPalette[] {
+  // A locked brand determines the entire scale and every harmony.
+  if (startingColor?.locked) {
+    hueAngle = startingColor.hueAngle;
+    chromaValue = startingColor.chromaValue;
+  }
   if (numSwatches !== undefined &&
       (!Number.isInteger(numSwatches) || numSwatches < 2 || numSwatches > 1001)) {
     throw new RangeError("The 0–1000 scale needs between 2 and 1001 swatches.");

@@ -34,7 +34,11 @@ function activeAngles(selection: HarmonySelection) {
 }
 
 export function withOptions(config: Configuration, options: GeneratorOptions): Configuration {
-  const changedColor = options.startingColor !== config.options.startingColor;
+  if (options.startingColor?.locked) {
+    const { hueAngle, chromaValue } = options.startingColor;
+    options = { ...options, hueAngle, chromaValue };
+  }
+  const changedColor = options.startingColor?.hex !== config.options.startingColor?.hex;
   if (!changedColor && options.selectedAngles === config.options.selectedAngles && options.scale === config.options.scale) {
     return { ...config, options };
   }
@@ -58,8 +62,11 @@ export function configurationHash({ options, views, theme, gamut }: Configuratio
   const fields = new URLSearchParams();
   if (startingColor) fields.set("hex", startingColor.hex.slice(1));
   const base = startingColor ?? defaults.options;
-  if (hueAngle !== base.hueAngle) fields.set("hue", String(hueAngle));
-  if (chromaValue !== base.chromaValue) fields.set("chroma", String(chromaValue));
+  if (!startingColor?.locked) {
+    if (hueAngle !== base.hueAngle) fields.set("hue", String(hueAngle));
+    if (chromaValue !== base.chromaValue) fields.set("chroma", String(chromaValue));
+    if (startingColor) fields.set("lock", "0");
+  }
   if (scale !== defaults.options.scale) fields.set("scale", scale);
   if (angles.length) fields.set("angles", angles.join(","));
 
@@ -104,6 +111,11 @@ export function parseConfiguration(hash: string): Configuration {
   const fine = fields.has("scale") ? fields.get("scale") === "fine" : number("swatches", 3, 41, 9) > 14;
   const scale = fine ? "fine" : "standard";
   const startingColor = parseStartingColor(fields.get("hex") ?? "");
+  // Older shared links with slider overrides allowed the source shade to change.
+  if (startingColor) {
+    const lock = fields.get("lock");
+    startingColor.locked = lock === "1" || (lock !== "0" && !fields.has("hue") && !fields.has("chroma"));
+  }
   const base = startingColor ?? defaults.options;
   const grid = list("grid");
   const text = list("text");
@@ -130,8 +142,8 @@ export function parseConfiguration(hash: string): Configuration {
   return {
     options: {
       ...(startingColor && { startingColor }),
-      hueAngle: number("hue", 0, 360, base.hueAngle),
-      chromaValue: number("chroma", 0, 0.33, base.chromaValue),
+      hueAngle: startingColor?.locked ? base.hueAngle : number("hue", 0, 360, base.hueAngle),
+      chromaValue: startingColor?.locked ? base.chromaValue : number("chroma", 0, 0.33, base.chromaValue),
       scale,
       selectedAngles,
     },

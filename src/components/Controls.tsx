@@ -6,6 +6,9 @@ import type { Theme } from "@/configuration";
 const paths = {
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></>,
   moon: <path d="M20.8 14.1A9 9 0 0 1 9.9 3.2a9 9 0 1 0 10.9 10.9Z" />,
+  lock: <><rect x="4" y="10" width="16" height="11" rx="2" /><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3" /></>,
+  unlock: <><rect x="4" y="10" width="16" height="11" rx="2" /><path d="M7 10V7a5 5 0 0 1 10 0M12 14v3" /></>,
+  dropper: <path d="m10 7 7 7m-5-5 6-6a2.12 2.12 0 0 1 3 3l-6 6m-4-4-7 7v3l-2 2 2 2 2-2h3l7-7" />,
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5m0-9v.4" /></>,
   code: <path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16" />,
   reset: <path d="M3 5v5h5M3.5 10a8.5 8.5 0 1 1 2 8" />,

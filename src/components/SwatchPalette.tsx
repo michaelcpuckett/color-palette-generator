@@ -81,8 +81,8 @@ export const SwatchPalette = memo(function SwatchPalette({ swatchPalette, hue, v
           const props = swatchProperties(cssIdentifier, level);
           return (
             <button type="button" key={level} role="radio" aria-checked={index === i}
-              title={starting ? "Starting color" : undefined}
-              aria-label={`Shade ${level}, ${starting ? "starting color, " : ""}${swatch[gamut].background}`}
+              title={starting ? "Brand color" : undefined}
+              aria-label={`Shade ${level}, ${starting ? "brand color, " : ""}${swatch[gamut].background}`}
               tabIndex={index === i ? 0 : -1}
               onClick={e => { if (e.detail === 0) move(i); }}
               onPointerDown={e => {
