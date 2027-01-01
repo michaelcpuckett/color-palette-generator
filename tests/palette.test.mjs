@@ -27,6 +27,7 @@ test("starting colors accept short or long hex with an optional hash and reject 
 test("the source hex remains exact in both gamuts with ordered shades and matching harmony lightness", () => {
   const examples = {
     "#ffb435": 200, "#2563eb": 500, "#1e3a8a": 700, "#808080": 400,
+    "#0cff99": 200, "#ffff00": 200, "#101a29": 800, "#f8f8f8": 200, "#040404": 800,
     "#ffffff": 100, "#000000": 900, "#010101": 900, "#0000ff": 600, "#ff00ff": 300,
   };
   for (const [hex, standard] of Object.entries(examples)) {
@@ -39,7 +40,10 @@ test("the source hex remains exact in both gamuts with ordered shades and matchi
       const [primary, opposite] = palettes;
       const level = primary.startingLevel;
       if (scale === "standard") assert.equal(level, standard);
+      if (standard === 200 || standard === 800) assert.equal(level, standard);
       assert.equal(opposite.startingLevel, undefined);
+      const hexes = primary.swatches.map(s => new Color(s.srgb.background).toString({ format: "hex" }));
+      assert.equal(new Set(hexes).size, hexes.length, hex + " " + scale);
       const source = primary.swatches.find(s => s.level === level);
       assert.equal(source.srgb.background, hex);
       assert.equal(new Color(source.p3.background).to("srgb").toString({ format: "hex", collapse: false }), hex);
@@ -54,6 +58,49 @@ test("the source hex remains exact in both gamuts with ordered shades and matchi
         assert.equal(new Color(opposite.swatches[i].p3.background).coords[0], lightness);
         last = lightness;
       });
+    }
+  }
+});
+
+test("brand green at 200 has similar OKLab spacing on both sides in both scales", () => {
+  const startingColor = parseStartingColor("#0CFF99");
+  for (const scale of ["standard", "fine"]) {
+    const [primary] = generatePalettes({ hueAngle: 156, chromaValue: 0.213, startingColor, scale });
+    const swatch = level => primary.swatches.find(s => s.level === level);
+    assert.equal(primary.startingLevel, 200);
+    assert.equal(swatch(100).srgb.background, "#a7ffc8");
+    assert.equal(swatch(200).srgb.background, "#0cff99");
+    assert.equal(swatch(300).srgb.background, "#00da82");
+    assert.equal(swatch(900).srgb.background, "#0b1911");
+    const brand = new Color(startingColor.hex);
+    const distance = level => brand.deltaE(new Color(swatch(level).srgb.background), "OK");
+    const step = scale === "standard" ? 100 : 50;
+    assert.ok(Math.abs(distance(200 - step) - distance(200 + step)) < 0.015);
+    assert.match(paletteCss([primary]), /--primary-200: #0cff99;/);
+  }
+});
+
+test("a dark brand at 800 keeps more chroma in its 900 neighbor than in the distant 100", () => {
+  const startingColor = parseStartingColor("#101a29");
+  const [primary] = generatePalettes({ hueAngle: 0, chromaValue: 0, startingColor });
+  const chroma = level => Number(new Color(primary.swatches.find(s => s.level === level).p3.background).coords[1]);
+  assert.equal(primary.startingLevel, 800);
+  assert.ok(chroma(900) > chroma(100));
+  assert.ok(chroma(900) < chroma(800));
+});
+
+test("generated primary and harmony scales taper their chroma toward both ends", () => {
+  const palettes = generatePalettes({
+    hueAngle: 156, chromaValue: 0.1, scale: "fine", selectedAngles: { complementary: [180] },
+  });
+  for (const palette of palettes) {
+    const chroma = level => Number(new Color(palette.swatches.find(s => s.level === level).p3.background).coords[1]);
+    assert.equal(chroma(500), 0.1);
+    for (const edge of [0, 1000]) {
+      const fromEdge = distance => chroma(Math.abs(edge - distance));
+      assert.ok(fromEdge(50) < fromEdge(100));
+      assert.ok(fromEdge(100) < fromEdge(200));
+      assert.ok(fromEdge(200) < fromEdge(500));
     }
   }
 });

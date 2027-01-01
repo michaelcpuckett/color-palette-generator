@@ -158,15 +158,39 @@ export function parseStartingColor(input: string): StartingColor | undefined {
 }
 
 export function startingLevel(color: StartingColor, scale: ShadeScale) {
-  return nearestShade(1000 * (maxLightness - color.lightness) / (maxLightness - minLightness), scale);
+  const level = nearestShade(1000 * (maxLightness - color.lightness) / (maxLightness - minLightness), scale);
+  // Beyond the ramp there is no room for a lighter tint or a darker shade.
+  if (color.lightness >= maxLightness || color.lightness <= minLightness) return level;
+  return Math.min(800, Math.max(200, level));
 }
 
 // Interpolate each side separately so the source shade keeps its exact lightness.
 function anchoredLightness(level: number, anchor: number, lightness: number) {
   if (level === anchor) return lightness;
-  return level < anchor
-    ? lightness + (maxLightness - lightness) * (anchor - level) / anchor
-    : lightness + (minLightness - lightness) * (level - anchor) / (1000 - anchor);
+  // Near either limit, use some of the remaining room toward white or black
+  // so the extra shades do not all round to the same hex as the brand.
+  const lightEnd = Math.max(maxLightness, (1 + lightness) / 2);
+  const darkEnd = Math.min(minLightness, lightness / 2);
+  if (level < anchor) {
+    // Leave enough space above pure black for a visible first step on Fine.
+    const start = Math.max(lightness, minLightness / 2);
+    return start + (lightEnd - start) * (anchor - level) / anchor;
+  }
+  return lightness + (darkEnd - lightness) * (level - anchor) / (1000 - anchor);
+}
+
+// Keep the middle shades and the brand at full chroma. Give each taper at
+// least two Standard steps so a brand at 200 or 800 still has a close neighbor.
+function chromaFactor(level: number, anchor = 500) {
+  const firstFull = Math.min(400, anchor);
+  const lastFull = Math.max(600, anchor);
+  if (level >= firstFull && level <= lastFull) return 1;
+  const edge = Math.min(level, 1000 - level);
+  const span = level < firstFull ? firstFull : 1000 - lastFull;
+  const start = Math.min(100, span - 200);
+  if (edge < start) return 0.12 * (edge / start) ** 2;
+  const t = (edge - start) / (span - start);
+  return 0.12 + 0.88 * t * t * (3 - 2 * t);
 }
 
 export function rotatedHue(hue: number, offset: number) {
@@ -287,7 +311,9 @@ export function generatePalettes({
           p3: { background: oklch, text },
         };
       }
-      return makeSwatch(level, lightness, chromaValue, hue);
+      // The gamut comparison tool samples constant chroma across the full ramp.
+      const chroma = numSwatches === undefined ? chromaValue * chromaFactor(level, anchor) : chromaValue;
+      return makeSwatch(level, lightness, chroma, hue);
     });
 
     const label = active.map(({ type }) => type === "primary" ? "Primary" : names[type]).join(" / ");

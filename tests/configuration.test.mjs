@@ -22,6 +22,17 @@ test("starting colors select the source shade and preserve display and harmony p
   assert.deepEqual(parseConfiguration("#hex=invalid"), defaults);
 });
 
+test("the brand inspector follows reserved end shades through scale changes and shared links", () => {
+  for (const [hex, level] of [["0cff99", 200], ["101a29", 800]]) {
+    const initial = parseConfiguration("#hex=" + hex);
+    const fine = withOptions(initial, { ...initial.options, scale: "fine" });
+    for (const config of [initial, fine]) {
+      assert.equal(config.views[0].level, level);
+      assert.deepEqual(parseConfiguration(configurationHash(config)), config);
+    }
+  }
+});
+
 test("clearing a brand color removes the lock and marker without resetting other settings", () => {
   for (const lock of ["0", "1"]) {
     const before = parseConfiguration(`#hex=2563eb&lock=${lock}&angles=180&scale=fine&grid=0&gamut=srgb`);

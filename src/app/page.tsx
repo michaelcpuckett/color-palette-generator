@@ -48,10 +48,11 @@ function About({ hue }: { hue: number }) {
       </p>
       <p>
         Standard gives you nine shades from 100 to 900. Fine adds a shade
-        between each pair, plus 50 and 950. Each scale places your starting
-        color at the closest shade by OKLCH lightness, then spaces the lighter
-        and darker shades evenly on either side. Chroma is reduced as needed for
-        each display gamut.
+        between each pair, plus 50 and 950. Most brand colors land between
+        200 and 800 based on OKLCH lightness, leaving room for lighter and
+        darker shades. Colors close to white or black can sit at the ends.
+        Chroma tapers toward both ends for softer backgrounds and more
+        neutral dark shades.
       </p>
       <p>
         Color preview switches between sRGB hex and Display P3 values expressed
