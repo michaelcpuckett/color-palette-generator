@@ -22,6 +22,21 @@ test("starting colors select the source shade and preserve display and harmony p
   assert.deepEqual(parseConfiguration("#hex=invalid"), defaults);
 });
 
+test("clearing a brand color removes the lock and marker without resetting other settings", () => {
+  for (const lock of ["0", "1"]) {
+    const before = parseConfiguration(`#hex=2563eb&lock=${lock}&angles=180&scale=fine&grid=0&gamut=srgb`);
+    const cleared = withOptions(before, { ...before.options, startingColor: undefined });
+    assert.equal(cleared.options.startingColor, undefined);
+    assert.equal(cleared.options.hueAngle, 263);
+    assert.equal(cleared.options.chromaValue, 0.215);
+    assert.deepEqual(cleared.views, before.views);
+    assert.equal(generatePalettes(cleared.options)[0].startingLevel, undefined);
+    const hash = configurationHash(cleared);
+    assert.equal(hash, "#hue=263&chroma=0.215&scale=fine&angles=180&grid=0&gamut=srgb");
+    assert.deepEqual(parseConfiguration(hash), cleared);
+  }
+});
+
 test("unlocked slider edits and inspecting a different shade survive sharing a hex-based palette", () => {
   const config = parseConfiguration("#hex=1e3a8a&lock=0&shades=0:500");
   assert.equal(config.views[0].level, 500);

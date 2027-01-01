@@ -127,6 +127,13 @@ function StartingColorField({
   }
 
   function apply(value: string) {
+    if (!value.trim() || value.trim() === "#") {
+      cancel();
+      if (options.startingColor) {
+        onChange({ ...options, startingColor: undefined });
+      }
+      return;
+    }
     const startingColor = parseStartingColor(value);
     if (!startingColor) {
       setError(true);
@@ -188,7 +195,7 @@ function StartingColorField({
             onChange={(e) => {
               const value = e.target.value;
               // Wait for blur or Enter before treating three typed digits as shorthand.
-              if (/^#?[a-f0-9]{6}$/i.test(value.trim())) {
+              if (!value.trim() || /^#?[a-f0-9]{6}$/i.test(value.trim())) {
                 apply(value);
               } else {
                 setDraft(value);
@@ -203,7 +210,7 @@ function StartingColorField({
               }
             }}
             onBlur={() => {
-              if (draft && normalizeHex(draft)) apply(draft);
+              if (draft && (draft.trim() === "#" || normalizeHex(draft))) apply(draft);
               else cancel();
             }}
             onKeyDown={(e) => {

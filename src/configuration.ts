@@ -37,6 +37,10 @@ export function withOptions(config: Configuration, options: GeneratorOptions): C
   if (options.startingColor?.locked) {
     const { hueAngle, chromaValue } = options.startingColor;
     options = { ...options, hueAngle, chromaValue };
+  } else if (config.options.startingColor && !options.startingColor) {
+    // Keep the displayed slider values at the precision supported by shared links.
+    options = { ...options, hueAngle: Math.round(options.hueAngle), chromaValue: Number(options.chromaValue.toFixed(3)) };
+    delete options.startingColor;
   }
   const changedColor = options.startingColor?.hex !== config.options.startingColor?.hex;
   if (!changedColor && options.selectedAngles === config.options.selectedAngles && options.scale === config.options.scale) {
