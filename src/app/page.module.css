@@ -44,7 +44,7 @@
   letter-spacing: 0.115em;
 }
 .intro {
-  margin: clamp(26px, 4vh, 44px) 0 24px;
+  margin: clamp(14px, 4vh - 14px, 28px) 0 24px;
   gap: 20px;
   justify-content: space-between;
   align-items: flex-end;
@@ -172,7 +172,7 @@
     padding-block: 22px;
   }
   .intro {
-    margin-top: 27px;
+    margin-top: 14px;
   }
 }
 @media (min-width: 1031px) and (max-height: 750px) {
@@ -181,7 +181,7 @@
     padding-block: 16px;
   }
   .intro {
-    margin: 20px 0;
+    margin: 8px 0 20px;
   }
   .intro h1 {
     font-size: 2.5rem;
