@@ -15,7 +15,7 @@ import {
   togglePreset,
 } from "@/palette";
 import type { Gamut, ISwatchPalette, Swatch } from "@/types";
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
 import styles from "./ColorPickerForm.module.css";
 import { Icon } from "./Controls";
 
@@ -114,6 +114,7 @@ function StartingColorField({
   onChange,
   base,
 }: PickerProps & { base: Swatch }) {
+  const hexInput = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<string>();
   const [error, setError] = useState(false);
   const hex = normalizeHex(base.srgb.background)!;
@@ -183,6 +184,7 @@ function StartingColorField({
             {!hasBrandColor && <Icon name="dropper" />}
           </span>
           <input
+            ref={hexInput}
             id="startingHex"
             type="text"
             autoComplete="off"
@@ -218,6 +220,21 @@ function StartingColorField({
               if (e.key === "Escape") cancel();
             }}
           />
+          {value && (
+            <button
+              type="button"
+              className={styles.clear}
+              aria-label="Clear brand color"
+              title="Clear brand color"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                apply("");
+                hexInput.current?.focus();
+              }}
+            >
+              <Icon name="close" size={16} />
+            </button>
+          )}
           {hasBrandColor && (
             <button
               type="button"

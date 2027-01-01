@@ -39,7 +39,9 @@
 .hex {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
+  width: calc(8ch + 114px);
+  max-width: 100%;
   padding: 4px;
   background: var(--paper);
   border: 1px solid var(--line);
@@ -59,7 +61,7 @@
   width: 32px;
   overflow: hidden;
 }
-.picker { display: grid; place-items: center; border-radius: 5px; }
+.picker { display: grid; place-items: center; border-radius: 5px; margin-right: 4px; }
 .picker > * { grid-area: 1 / 1; }
 .picker:has(svg) { color: var(--muted); background: var(--subtle); }
 .picker:hover { color: var(--ink); }
@@ -69,19 +71,19 @@
 .hex input::-webkit-color-swatch-wrapper { padding: 0; }
 .hex input::-webkit-color-swatch { border: 1px solid #8884; border-radius: 5px; }
 .hex input::-moz-color-swatch { border: 1px solid #8884; border-radius: 5px; }
-.hex input[type="text"] { width: 8ch; }
+.hex input[type="text"] { flex: 1; min-width: 0; }
 .hex input::placeholder {
   font: 500 .875rem Geist, system-ui, sans-serif;
   color: var(--muted);
   opacity: 1;
 }
-.hex:not(:has(button)) input[type="text"] { width: calc(8ch + 40px); }
 .hex button {
   width: 32px;
   height: 32px;
   border-radius: 5px;
   color: var(--muted);
 }
+.hex .clear { width: 24px; height: 24px; border-radius: 50%; }
 .hex button:hover { color: var(--ink); background: var(--subtle); }
 .hex button[aria-pressed=true] { color: var(--card); background: var(--ink); }
 .hex:has(input[type="text"]:focus) { outline: 2px solid var(--focus); outline-offset: 1px; }
