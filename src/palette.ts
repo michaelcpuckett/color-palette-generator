@@ -197,8 +197,9 @@ export function rotatedHue(hue: number, offset: number) {
   return (((hue + offset) % 360) + 360) % 360;
 }
 
-export function previewSwatch(chroma: number, hue: number, lightness = midpoint) {
-  return makeSwatch(500, lightness, chroma, hue);
+export function previewSwatch(chroma: number, hue: number, lightness?: number) {
+  if (lightness !== undefined) return makeSwatch(500, lightness, chroma, hue);
+  return perceptualScale(hue, chroma)(500);
 }
 
 function textColor(background: Color): ColorPair["text"] {
@@ -216,19 +217,118 @@ function fitChroma(
   gamut: "srgb" | "p3"
 ): Color {
   const color = new Color("oklch", [lightness, chroma, hue]);
-  const fits = () => color.inGamut(gamut, { epsilon: 0 });
-  if (fits()) return color;
+  color.coords[1] = limitChroma(chroma, candidate => {
+    color.coords[1] = candidate;
+    return color.inGamut(gamut, { epsilon: 0 });
+  });
+  return color;
+}
 
+function limitChroma(chroma: number, fits: (candidate: number) => boolean) {
+  if (fits(chroma)) return chroma;
   let low = 0;
   let high = chroma;
   while (high - low > 1e-8) {
     const mid = (low + high) / 2;
-    color.coords[1] = mid;
-    if (fits()) low = mid;
+    if (fits(mid)) low = mid;
     else high = mid;
   }
-  color.coords[1] = low;
-  return color;
+  return low;
+}
+
+// At fixed hue each linear RGB channel is L³ + aL²C + bLC² + cC³.
+// Derive the coefficients from Color.js once per ramp, avoiding thousands
+// of full color conversions on every slider movement.
+function chromaSampler(hue: number, gamut: Gamut) {
+  const rgb = (l: number, c: number) =>
+    new Color("oklch", [l, c, hue]).to(gamut + "-linear").coords;
+  const plus = rgb(1, 1);
+  const minus = rgb(1, -1);
+  const cubic = rgb(0, 1);
+  const quadratic = plus.map((v, i) => (v + minus[i]) / 2 - 1);
+  const linear = plus.map((v, i) => (v - minus[i]) / 2 - cubic[i]);
+  return (l: number, requested: number) => limitChroma(requested, c => {
+    for (let i = 0; i < 3; i++) {
+      const channel = l ** 3 + c * (linear[i] * l * l + c * (quadratic[i] * l + c * cubic[i]));
+      if (channel < 0 || channel > 1) return false;
+    }
+    return true;
+  });
+}
+
+// Both scales use the same path. A brand splits it into two independently
+// spaced sections so its exact shade never moves.
+function perceptualScale(hue: number, chroma: number, anchor?: number, lightness = midpoint) {
+  const lightnessAt = (level: number) => anchoredLightness(level, anchor ?? 500, lightness);
+  const chromaAt = (level: number) => chroma * chromaFactor(level, anchor);
+
+  function ramp(gamut: Gamut) {
+    const sample = chromaSampler(hue, gamut);
+    const positions = new Map<number, number>();
+
+    function space(from: number, to: number) {
+      if (from === to) return;
+      const step = (to - from) % 100 === 0 ? 100 : 50;
+      const count = (to - from) / step;
+      const stride = 2.5;
+      let points = Array.from({ length: (to - from) / stride + 1 }, (_, i) => from + i * stride);
+
+      // Sample the full path first, then refine the selected swatches using
+      // their direct distances. This compensates for bends at the gamut limit.
+      for (let pass = 0; pass < 4; pass++) {
+        const distances = new Float64Array(points.length);
+        let prevL = lightnessAt(from);
+        let prevC = sample(prevL, chromaAt(from));
+        for (let i = 1; i < points.length; i++) {
+          const l = lightnessAt(points[i]);
+          const c = sample(l, chromaAt(points[i]));
+          // With hue held constant, OKLab ΔE is exactly hypot(ΔL, ΔC).
+          distances[i] = distances[i - 1] + Math.hypot(l - prevL, c - prevC);
+          prevL = l;
+          prevC = c;
+        }
+
+        const total = distances[distances.length - 1];
+        let i = 1;
+        points = Array.from({ length: count + 1 }, (_, j) => {
+          if (j === 0) return from;
+          if (j === count) return to;
+          const target = total * j / count;
+          while (distances[i] < target) i++;
+          const fraction = (target - distances[i - 1]) / (distances[i] - distances[i - 1]);
+          return points[i - 1] + fraction * (points[i] - points[i - 1]);
+        });
+      }
+      points.forEach((position, i) => positions.set(from + i * step, position));
+    }
+
+    // Keep 100 and 900 fixed even when Fine puts the brand at 50 or 950.
+    // Otherwise the last two dark shades can both round to black in sRGB.
+    if (anchor === undefined || anchor <= 100 || anchor >= 900) space(100, 900);
+    else {
+      space(100, anchor);
+      space(anchor, 900);
+    }
+
+    return (level: number) => {
+      const position = positions.get(level);
+      if (position !== undefined) return fitChroma(lightnessAt(position), chromaAt(position), hue, gamut);
+
+      // Fine inserts OKLab midpoints without shifting the Standard colors.
+      const left = positions.get(level - 50);
+      const right = positions.get(level + 50);
+      if (left === undefined || right === undefined) return fitChroma(lightnessAt(level), chromaAt(level), hue, gamut);
+      const l1 = lightnessAt(left);
+      const l2 = lightnessAt(right);
+      const c1 = sample(l1, chromaAt(left));
+      const c2 = sample(l2, chromaAt(right));
+      return fitChroma((l1 + l2) / 2, (c1 + c2) / 2, hue, gamut);
+    };
+  }
+
+  const srgb = ramp("srgb");
+  const p3 = ramp("p3");
+  return (level: number) => formatSwatch(level, srgb(level), p3(level));
 }
 
 export function makeSwatch(
@@ -239,6 +339,10 @@ export function makeSwatch(
 ): Swatch {
   const p3 = fitChroma(lightness, chroma, hue, "p3");
   const srgb = fitChroma(lightness, chroma, hue, "srgb");
+  return formatSwatch(level, srgb, p3);
+}
+
+function formatSwatch(level: number, srgb: Color, p3: Color): Swatch {
   const oklch = p3.toString({ precision: 12 });
   const hex = srgb.to("srgb").toString({ format: "hex" });
 
@@ -275,8 +379,7 @@ export function generatePalettes({
     throw new RangeError("Chroma must be finite and nonnegative.");
   }
 
-  // Both scales use the same lightness ramp, excluding its 0 and 1000 endpoints.
-  // Explicit sample counts still cover the full ramp for the gamut comparison tool.
+  // Explicit counts retain fixed lightness samples for the gamut comparison tool.
   const intervals = numSwatches === undefined ? 1000 / shadeSteps[scale] : numSwatches - 1;
   const first = numSwatches === undefined ? 1 : 0;
   const step = (maxLightness - minLightness) / intervals;
@@ -294,26 +397,25 @@ export function generatePalettes({
     if (!active.length) continue;
 
     const hue = rotatedHue(hueAngle, angleOffset);
+    const atLevel = numSwatches === undefined
+      ? perceptualScale(hue, chromaValue, anchor, startingColor?.lightness)
+      : undefined;
     const swatches = Array.from({ length: numSwatches ?? intervals - 1 }, (_, index) => {
       const i = first + index;
       const level = Math.round((i * 1000) / intervals);
-      const lightness = startingColor && anchor !== undefined
-        ? anchoredLightness(level, anchor, startingColor.lightness)
-        : minLightness + (intervals - i) * step;
+      if (!atLevel) return makeSwatch(level, minLightness + (intervals - i) * step, chromaValue, hue);
       if (angleOffset === 0 && level === anchor && startingColor &&
           hueAngle === startingColor.hueAngle && chromaValue === startingColor.chromaValue) {
         // The source fits both gamuts. Skip gamut mapping at the sRGB boundary.
         const text = textColor(new Color(startingColor.hex));
-        const oklch = new Color("oklch", [lightness, chromaValue, hue]).toString({ precision: 12 });
+        const oklch = new Color("oklch", [startingColor.lightness, chromaValue, hue]).toString({ precision: 12 });
         return {
           level,
           srgb: { background: startingColor.hex, text },
           p3: { background: oklch, text },
         };
       }
-      // The gamut comparison tool samples constant chroma across the full ramp.
-      const chroma = numSwatches === undefined ? chromaValue * chromaFactor(level, anchor) : chromaValue;
-      return makeSwatch(level, lightness, chroma, hue);
+      return atLevel(level);
     });
 
     const label = active.map(({ type }) => type === "primary" ? "Primary" : names[type]).join(" / ");

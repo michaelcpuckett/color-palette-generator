@@ -51,8 +51,10 @@ function About({ hue }: { hue: number }) {
         between each pair, plus 50 and 950. Most brand colors land between
         200 and 800 based on OKLCH lightness, leaving room for lighter and
         darker shades. Colors close to white or black can sit at the ends.
-        Chroma tapers toward both ends for softer backgrounds and more
-        neutral dark shades.
+        Chroma tapers toward both ends. The generator measures color
+        differences in OKLab and spaces shades on each side of your brand
+        color for a more even transition. It does this separately for sRGB
+        and Display P3.
       </p>
       <p>
         Color preview switches between sRGB hex and Display P3 values expressed

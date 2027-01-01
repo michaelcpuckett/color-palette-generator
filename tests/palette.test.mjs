@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import Color from "colorjs.io";
 import {
-  generatePalettes, harmonyOptions, paletteCss, paletteDisplayOrder,
+  generatePalettes, harmonyOptions, makeSwatch, paletteCss, paletteDisplayOrder,
   parseStartingColor, previewSwatch, rotatedHue, toggleHarmony,
 } from "../src/palette.ts";
 
@@ -24,7 +24,7 @@ test("starting colors accept short or long hex with an optional hash and reject 
   }
 });
 
-test("the source hex remains exact in both gamuts with ordered shades and matching harmony lightness", () => {
+test("the source hex remains exact and harmonies share its lightness at the brand shade", () => {
   const examples = {
     "#ffb435": 200, "#2563eb": 500, "#1e3a8a": 700, "#808080": 400,
     "#0cff99": 200, "#ffff00": 200, "#101a29": 800, "#f8f8f8": 200, "#040404": 800,
@@ -51,13 +51,39 @@ test("the source hex remains exact in both gamuts with ordered shades and matchi
       assert.ok(css.includes(`--primary-${level}: ${hex};`));
       assert.ok(css.includes(`--primary-${level}: ${source.p3.background};`));
       assert.doesNotMatch(css, /NaN|Infinity/);
-      let last = Infinity;
-      primary.swatches.forEach((swatch, i) => {
-        const lightness = new Color(swatch.p3.background).coords[0];
-        assert.ok(lightness < last);
-        assert.equal(new Color(opposite.swatches[i].p3.background).coords[0], lightness);
-        last = lightness;
-      });
+      const partner = opposite.swatches.find(s => s.level === level);
+      assert.equal(new Color(partner.p3.background).coords[0], new Color(source.p3.background).coords[0]);
+      for (const palette of palettes) {
+        let last = Infinity;
+        for (const swatch of palette.swatches) {
+          const lightness = new Color(swatch.p3.background).coords[0];
+          assert.ok(lightness < last);
+          last = lightness;
+        }
+      }
+    }
+  }
+});
+
+test("saturated palettes have even adjacent OKLab distances within each display gamut", () => {
+  for (const hueAngle of [0, 30, 90, 145, 155, 210, 264, 330]) {
+    const [palette] = generatePalettes({ hueAngle, chromaValue: 0.33 });
+    for (const gamut of ["srgb", "p3"]) {
+      const colors = palette.swatches.map(s => new Color(s[gamut].background));
+      const steps = colors.slice(1).map((color, i) => color.deltaE(colors[i], "OK"));
+      assert.ok(Math.max(...steps) - Math.min(...steps) < 0.006, `${hueAngle}° ${gamut}: ${steps}`);
+    }
+  }
+});
+
+test("Fine half steps are perceptual midpoints of the shared pink shades", () => {
+  const [palette] = generatePalettes({ hueAngle: 0, chromaValue: 0.33, scale: "fine" });
+  for (const gamut of ["srgb", "p3"]) {
+    const colors = palette.swatches.map(s => new Color(s[gamut].background));
+    for (let i = 2; i < colors.length - 1; i += 2) {
+      const before = colors[i].deltaE(colors[i - 1], "OK");
+      const after = colors[i].deltaE(colors[i + 1], "OK");
+      assert.ok(Math.abs(before - after) < 0.005);
     }
   }
 });
@@ -259,7 +285,7 @@ test("angle previews and CSS follow selected offsets across slider changes", () 
       const hue = rotatedHue(settings.hueAngle, offset);
       assert.equal(hue, (settings.hueAngle + 360 + offset) % 360);
       const midpoint = palettes[index].swatches.find(s => s.level === 500);
-      assert.deepEqual(midpoint, previewSwatch(settings.chromaValue, hue));
+      assert.deepEqual(midpoint, makeSwatch(500, 0.54, settings.chromaValue, hue));
     }
     const css = paletteCss(palettes);
     assert.match(css, /--analogous-1-500:/);
