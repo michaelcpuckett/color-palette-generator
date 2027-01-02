@@ -76,6 +76,21 @@ test("saturated palettes have even adjacent OKLab distances within each display 
   }
 });
 
+test("light tints stay soft and gain chroma evenly from 100 through 300", () => {
+  const chromaValue = 0.15;
+  for (const hueAngle of [0, 90, 145, 195, 270]) {
+    const [palette] = generatePalettes({ hueAngle, chromaValue });
+    for (const gamut of ["srgb", "p3"]) {
+      const [light, middle, deep] = palette.swatches.slice(0, 3)
+        .map(s => new Color(s[gamut].background).to("oklch").coords[1]);
+      const context = `${hueAngle}° ${gamut}`;
+      assert.ok(light > 0 && light < chromaValue / 4, context);
+      assert.ok(light < middle && middle < deep, context);
+      assert.ok(Math.abs(middle - (light + deep) / 2) < 0.005, context);
+    }
+  }
+});
+
 test("Fine half steps are perceptual midpoints of the shared pink shades", () => {
   const [palette] = generatePalettes({ hueAngle: 0, chromaValue: 0.33, scale: "fine" });
   for (const gamut of ["srgb", "p3"]) {

@@ -185,6 +185,12 @@ function chromaFactor(level: number, anchor = 500) {
   const firstFull = Math.min(400, anchor);
   const lastFull = Math.max(600, anchor);
   if (level >= firstFull && level <= lastFull) return 1;
+
+  // Across a full tint range, build chroma gradually from zero. This keeps
+  // 100 soft and avoids concentrating the increase between 200 and 300.
+  if (level < firstFull && firstFull === 400) return (level / firstFull) ** 1.25;
+
+  // Keep the shorter taper for light brands and the falloff toward black.
   const edge = Math.min(level, 1000 - level);
   const span = level < firstFull ? firstFull : 1000 - lastFull;
   const start = Math.min(100, span - 200);
