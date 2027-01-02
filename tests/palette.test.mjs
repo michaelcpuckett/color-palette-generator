@@ -549,6 +549,14 @@ test("CSS defines white and black once for all harmonies and gamuts", () => {
   }
 });
 
+test("tiny OKLCH coordinates round-trip as decimals without losing chroma", () => {
+  const { p3 } = makeSwatch(50, 0.98, 3.1924e-8, 149);
+  assert.equal(p3.background, "oklch(98% 0.000000031924 149)");
+  const color = new Color(p3.background);
+  assert.equal(Number(color.coords[1]), 3.1924e-8);
+  assert.ok(color.contrastWCAG21(p3.text) >= 4.5);
+});
+
 test("preview mode fixes the background and matching text to the selected gamut", () => {
   const palettes = generatePalettes({ hueAngle: 270, chromaValue: 0.3, numSwatches: 12 });
   const hex = paletteCss(palettes, "srgb");

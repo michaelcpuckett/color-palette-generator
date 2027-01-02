@@ -5,6 +5,19 @@ import {
   generatePalettes, harmonyOptions, harmonyPresets, paletteCss, parseStartingColor, presetState, toggleHarmony, togglePreset,
 } from "../src/palette.ts";
 
+test("a shared P3 palette with near-zero complementary chroma renders on both scales", () => {
+  const hash = "#hex=9c97c4&hue=329&chroma=0.283&lightness=79.9&lock=0&angles=180&theme=dark&gamut=p3";
+  const config = parseConfiguration(hash);
+  assert.equal(configurationHash(config), hash);
+  for (const scale of ["standard", "fine"]) {
+    const palettes = generatePalettes({ ...config.options, scale });
+    assert.equal(palettes[0].baseLevel, 300);
+    assert.equal(palettes[1].angleOffset, 180);
+    assert.match(paletteCss(palettes, config.gamut), /--complementary-300: oklch\(79\.9% 0\.283 149\)/);
+    assert.doesNotMatch(paletteCss(palettes), /undefined|NaN|\de-\d/);
+  }
+});
+
 test("Lightness uses percentages in links and selects the base on both scales", () => {
   assert.equal(defaults.options.lightness, 0.54);
   assert.deepEqual(parseConfiguration("#lightness=54"), defaults);

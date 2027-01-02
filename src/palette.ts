@@ -414,9 +414,12 @@ export function makeSwatch(
 }
 
 function backgroundValue(color: Color, gamut: Gamut) {
-  return gamut === "srgb"
-    ? color.to("srgb").toString({ format: "hex" })
-    : color.toString({ precision: 12 });
+  if (gamut === "srgb") return color.to("srgb").toString({ format: "hex" });
+  // Color.js can emit tiny coordinates in scientific notation, but its
+  // OKLCH parser only accepts decimal numbers when we measure the result.
+  const precision = 12;
+  return color.toString({ precision }).replace(/\d+(?:\.\d+)?e-\d+/g,
+    value => Number(value).toFixed(precision));
 }
 
 function formatSwatch(level: number, srgb: Color, p3: Color): Swatch {
@@ -598,7 +601,7 @@ export function generatePalettes({
           lightness === startingColor.lightness) {
         // The source fits both gamuts. Skip gamut mapping at the sRGB boundary.
         const text = textColor(new Color(startingColor.hex));
-        const oklch = new Color("oklch", [startingColor.lightness, chromaValue, hue]).toString({ precision: 12 });
+        const oklch = backgroundValue(new Color("oklch", [startingColor.lightness, chromaValue, hue]), "p3");
         return {
           level,
           srgb: { background: startingColor.hex, text },
