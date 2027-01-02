@@ -158,10 +158,26 @@ export function parseStartingColor(input: string): StartingColor | undefined {
 }
 
 export function startingLevel(color: StartingColor, scale: ShadeScale) {
-  const level = nearestShade(1000 * (maxLightness - color.lightness) / (maxLightness - minLightness), scale);
+  const step = shadeSteps[scale];
   // Beyond the ramp there is no room for a lighter tint or a darker shade.
-  if (color.lightness >= maxLightness || color.lightness <= minLightness) return level;
-  return Math.min(800, Math.max(200, level));
+  if (color.lightness >= maxLightness) return step;
+  if (color.lightness <= minLightness) return 1000 - step;
+
+  // Match the unanchored P3 ramp before rounding so the preview gamut never
+  // moves the brand. Leave room for lighter and darker shades on both scales.
+  const natural = perceptualRamp("p3", color.hueAngle, color.chromaValue);
+  let closest = 200;
+  let bestDistance = Infinity;
+  for (let level = 200; level <= 800; level += step) {
+    const [lightness, chroma] = natural(level).coords;
+    // All candidates share the brand hue, so OKLab ΔE reduces to two axes.
+    const distance = Math.hypot(lightness - color.lightness, chroma - color.chromaValue);
+    if (distance < bestDistance) {
+      closest = level;
+      bestDistance = distance;
+    }
+  }
+  return closest;
 }
 
 // Interpolate each side separately so the source shade keeps its exact lightness.
@@ -264,76 +280,75 @@ function chromaSampler(hue: number, gamut: Gamut) {
 
 // Both scales use the same path. A brand splits it into two independently
 // spaced sections so its exact shade never moves.
-function perceptualScale(hue: number, chroma: number, anchor?: number, lightness = midpoint) {
+function perceptualRamp(gamut: Gamut, hue: number, chroma: number, anchor?: number, lightness = midpoint) {
   const lightnessAt = (level: number) => anchoredLightness(level, anchor ?? 500, lightness);
   const chromaAt = (level: number) => chroma * chromaFactor(level, anchor);
+  const sample = chromaSampler(hue, gamut);
+  const positions = new Map<number, number>();
 
-  function ramp(gamut: Gamut) {
-    const sample = chromaSampler(hue, gamut);
-    const positions = new Map<number, number>();
+  function space(from: number, to: number) {
+    if (from === to) return;
+    const step = (to - from) % 100 === 0 ? 100 : 50;
+    const count = (to - from) / step;
+    const stride = 2.5;
+    let points = Array.from({ length: (to - from) / stride + 1 }, (_, i) => from + i * stride);
 
-    function space(from: number, to: number) {
-      if (from === to) return;
-      const step = (to - from) % 100 === 0 ? 100 : 50;
-      const count = (to - from) / step;
-      const stride = 2.5;
-      let points = Array.from({ length: (to - from) / stride + 1 }, (_, i) => from + i * stride);
-
-      // Sample the full path first, then refine the selected swatches using
-      // their direct distances. This compensates for bends at the gamut limit.
-      for (let pass = 0; pass < 4; pass++) {
-        const distances = new Float64Array(points.length);
-        let prevL = lightnessAt(from);
-        let prevC = sample(prevL, chromaAt(from));
-        for (let i = 1; i < points.length; i++) {
-          const l = lightnessAt(points[i]);
-          const c = sample(l, chromaAt(points[i]));
-          // With hue held constant, OKLab ΔE is exactly hypot(ΔL, ΔC).
-          distances[i] = distances[i - 1] + Math.hypot(l - prevL, c - prevC);
-          prevL = l;
-          prevC = c;
-        }
-
-        const total = distances[distances.length - 1];
-        let i = 1;
-        points = Array.from({ length: count + 1 }, (_, j) => {
-          if (j === 0) return from;
-          if (j === count) return to;
-          const target = total * j / count;
-          while (distances[i] < target) i++;
-          const fraction = (target - distances[i - 1]) / (distances[i] - distances[i - 1]);
-          return points[i - 1] + fraction * (points[i] - points[i - 1]);
-        });
+    // Sample the full path first, then refine the selected swatches using
+    // their direct distances. This compensates for bends at the gamut limit.
+    for (let pass = 0; pass < 4; pass++) {
+      const distances = new Float64Array(points.length);
+      let prevL = lightnessAt(from);
+      let prevC = sample(prevL, chromaAt(from));
+      for (let i = 1; i < points.length; i++) {
+        const l = lightnessAt(points[i]);
+        const c = sample(l, chromaAt(points[i]));
+        // With hue held constant, OKLab ΔE is exactly hypot(ΔL, ΔC).
+        distances[i] = distances[i - 1] + Math.hypot(l - prevL, c - prevC);
+        prevL = l;
+        prevC = c;
       }
-      points.forEach((position, i) => positions.set(from + i * step, position));
+
+      const total = distances[distances.length - 1];
+      let i = 1;
+      points = Array.from({ length: count + 1 }, (_, j) => {
+        if (j === 0) return from;
+        if (j === count) return to;
+        const target = total * j / count;
+        while (distances[i] < target) i++;
+        const fraction = (target - distances[i - 1]) / (distances[i] - distances[i - 1]);
+        return points[i - 1] + fraction * (points[i] - points[i - 1]);
+      });
     }
-
-    // Keep 100 and 900 fixed even when Fine puts the brand at 50 or 950.
-    // Otherwise the last two dark shades can both round to black in sRGB.
-    if (anchor === undefined || anchor <= 100 || anchor >= 900) space(100, 900);
-    else {
-      space(100, anchor);
-      space(anchor, 900);
-    }
-
-    return (level: number) => {
-      const position = positions.get(level);
-      if (position !== undefined) return fitChroma(lightnessAt(position), chromaAt(position), hue, gamut);
-
-      // Fine inserts OKLab midpoints without shifting the Standard colors.
-      const left = positions.get(level - 50);
-      const right = positions.get(level + 50);
-      if (left === undefined || right === undefined) return fitChroma(lightnessAt(level), chromaAt(level), hue, gamut);
-      const l1 = lightnessAt(left);
-      const l2 = lightnessAt(right);
-      const c1 = sample(l1, chromaAt(left));
-      const c2 = sample(l2, chromaAt(right));
-      return fitChroma((l1 + l2) / 2, (c1 + c2) / 2, hue, gamut);
-    };
+    points.forEach((position, i) => positions.set(from + i * step, position));
   }
 
-  const srgb = ramp("srgb");
-  const p3 = ramp("p3");
+  // Keep 100 and 900 fixed even when Fine puts the brand at 50 or 950.
+  // Otherwise the last two dark shades can both round to black in sRGB.
+  if (anchor === undefined || anchor <= 100 || anchor >= 900) space(100, 900);
+  else {
+    space(100, anchor);
+    space(anchor, 900);
+  }
+
+  return (level: number) => {
+    const position = positions.get(level);
+    if (position !== undefined) return fitChroma(lightnessAt(position), chromaAt(position), hue, gamut);
+
+    // Fine inserts OKLab midpoints without shifting the Standard colors.
+    const left = positions.get(level - 50);
+    const right = positions.get(level + 50);
+    if (left === undefined || right === undefined) return fitChroma(lightnessAt(level), chromaAt(level), hue, gamut);
+    const l1 = lightnessAt(left);
+    const l2 = lightnessAt(right);
+    const c1 = sample(l1, chromaAt(left));
+    const c2 = sample(l2, chromaAt(right));
+    return fitChroma((l1 + l2) / 2, (c1 + c2) / 2, hue, gamut);
+  };
+}
+
+function perceptualScale(hue: number, chroma: number, anchor?: number, lightness = midpoint) {
+  const srgb = perceptualRamp("srgb", hue, chroma, anchor, lightness);
+  const p3 = perceptualRamp("p3", hue, chroma, anchor, lightness);
   return (level: number) => formatSwatch(level, srgb(level), p3(level));
 }
 

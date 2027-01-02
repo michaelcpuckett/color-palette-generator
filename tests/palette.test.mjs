@@ -26,11 +26,13 @@ test("starting colors accept short or long hex with an optional hash and reject 
 
 test("the source hex remains exact and harmonies share its lightness at the brand shade", () => {
   const examples = {
-    "#ffb435": 200, "#2563eb": 500, "#1e3a8a": 700, "#808080": 400,
-    "#0cff99": 200, "#ffff00": 200, "#101a29": 800, "#f8f8f8": 200, "#040404": 800,
-    "#ffffff": 100, "#000000": 900, "#010101": 900, "#0000ff": 600, "#ff00ff": 300,
+    // Expected levels on Standard and Fine respectively.
+    "#ffb435": [200, 250], "#2563eb": [500, 500], "#1e3a8a": [700, 650], "#808080": [400, 450],
+    "#0cff99": [200, 200], "#ffff00": [200, 200], "#101a29": [800, 800], "#f8f8f8": [200, 200],
+    "#040404": [800, 800], "#ffffff": [100, 50], "#000000": [900, 950], "#010101": [900, 950],
+    "#0000ff": [600, 550], "#ff00ff": [400, 400], "#8ace00": [300, 300],
   };
-  for (const [hex, standard] of Object.entries(examples)) {
+  for (const [hex, [standard, fine]] of Object.entries(examples)) {
     const startingColor = parseStartingColor(hex);
     const { hueAngle, chromaValue } = startingColor;
     for (const scale of ["standard", "fine"]) {
@@ -39,8 +41,7 @@ test("the source hex remains exact and harmonies share its lightness at the bran
       });
       const [primary, opposite] = palettes;
       const level = primary.startingLevel;
-      if (scale === "standard") assert.equal(level, standard);
-      if (standard === 200 || standard === 800) assert.equal(level, standard);
+      assert.equal(level, scale === "standard" ? standard : fine, hex + " " + scale);
       assert.equal(opposite.startingLevel, undefined);
       const hexes = primary.swatches.map(s => new Color(s.srgb.background).toString({ format: "hex" }));
       assert.equal(new Set(hexes).size, hexes.length, hex + " " + scale);
@@ -61,6 +62,25 @@ test("the source hex remains exact and harmonies share its lightness at the bran
           last = lightness;
         }
       }
+    }
+  }
+});
+
+test("brand placement matches the closest natural P3 shade by OKLab distance", () => {
+  for (const hex of ["#8ace00", "#ffb435", "#ff00ff", "#00ff00", "#0000ff", "#1e3a8a"]) {
+    const startingColor = parseStartingColor(hex);
+    const { hueAngle, chromaValue } = startingColor;
+    const brand = new Color(hex);
+    for (const scale of ["standard", "fine"]) {
+      const options = { hueAngle, chromaValue, scale };
+      const [natural] = generatePalettes(options);
+      const [anchored] = generatePalettes({ ...options, startingColor });
+      const distance = s => brand.deltaE(new Color(s.p3.background), "OK");
+      const [closest] = natural.swatches
+        .filter(s => s.level >= 200 && s.level <= 800)
+        .sort((a, b) => distance(a) - distance(b));
+      assert.equal(anchored.startingLevel, closest.level, hex + " " + scale);
+      assert.equal(anchored.swatches.find(s => s.level === closest.level).srgb.background, hex);
     }
   }
 });

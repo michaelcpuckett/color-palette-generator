@@ -48,13 +48,15 @@ function About({ hue }: { hue: number }) {
       </p>
       <p>
         Standard gives you nine shades from 100 to 900. Fine adds a shade
-        between each pair, plus 50 and 950. Most brand colors land between
-        200 and 800 based on OKLCH lightness, leaving room for lighter and
-        darker shades. Colors close to white or black can sit at the ends.
-        Chroma tapers toward both ends. The generator measures color
-        differences in OKLab and spaces shades on each side of your brand
-        color for a more even transition. It does this separately for sRGB
-        and Display P3.
+        between each pair, plus 50 and 950. The generator compares your brand
+        color with shades 200 through 800 of the original Display P3 palette.
+        It chooses the closest match in OKLab, taking both lightness and
+        chroma into account. Colors close to white or black can sit at the ends.
+      </p>
+      <p>
+        Your exact brand color takes the place of the matching shade in both
+        previews. The generator then spaces the lighter and darker shades
+        separately for sRGB and Display P3, tapering chroma toward both ends.
       </p>
       <p>
         Color preview switches between sRGB hex and Display P3 values expressed

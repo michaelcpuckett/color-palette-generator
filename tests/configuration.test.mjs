@@ -22,14 +22,18 @@ test("starting colors select the source shade and preserve display and harmony p
   assert.deepEqual(parseConfiguration("#hex=invalid"), defaults);
 });
 
-test("the brand inspector follows reserved end shades through scale changes and shared links", () => {
-  for (const [hex, level] of [["0cff99", 200], ["101a29", 800]]) {
+test("the brand inspector follows the closest shade through scale changes and shared links", () => {
+  for (const [hex, standard, fineLevel] of [
+    ["0cff99", 200, 200], ["101a29", 800, 800], ["8ace00", 300, 300], ["ffb435", 200, 250],
+  ]) {
     const initial = parseConfiguration("#hex=" + hex);
     const fine = withOptions(initial, { ...initial.options, scale: "fine" });
-    for (const config of [initial, fine]) {
+    for (const [config, level] of [[initial, standard], [fine, fineLevel]]) {
       assert.equal(config.views[0].level, level);
+      assert.equal(generatePalettes(config.options)[0].startingLevel, level);
       assert.deepEqual(parseConfiguration(configurationHash(config)), config);
     }
+    assert.deepEqual(withOptions(fine, initial.options), initial);
   }
 });
 
