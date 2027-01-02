@@ -26,6 +26,23 @@
   color: inherit;
   font-size: .95rem;
 }
+.gradient {
+  display: flex;
+  max-width: 100%;
+  min-height: 36px;
+  margin: 12px auto 0;
+  padding: 6px 8px;
+  color: var(--muted);
+  text-align: left;
+}
+.gradient code {
+  font: 500 .8125rem/1.55 var(--mono);
+  overflow-wrap: anywhere;
+}
+.gradient:hover, .gradient:focus-visible {
+  background: var(--subtle);
+  color: var(--ink);
+}
 @media (max-width: 740px) {
   .preview { padding: 18px; border-radius: 13px; }
 }

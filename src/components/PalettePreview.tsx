@@ -4,6 +4,7 @@ import { useId, type CSSProperties } from "react";
 import { defaultView, type Configuration } from "@/configuration";
 import { signedOffset, swatchProperties } from "@/palette";
 import type { Gamut, ISwatchPalette } from "@/types";
+import { CopyButton } from "./Controls";
 import styles from "./PalettePreview.module.css";
 
 function Lake() {
@@ -55,10 +56,11 @@ export function PalettePreview({ palettes, views, gamut }: {
     views[signedOffset(palette.angleOffset)]?.level ?? defaultView.level;
   const stops = palettes.map(palette => color(palette, selected(palette)));
   const interpolation = gamut === "p3" ? "oklch" : "srgb";
+  const gradient = stops.length > 1
+    ? `linear-gradient(120deg in ${interpolation}, ${stops.join(", ")})`
+    : undefined;
   const style = {
-    "--backdrop": stops.length === 1
-      ? stops[0]
-      : `linear-gradient(120deg in ${interpolation}, ${stops.join(", ")})`,
+    "--backdrop": gradient ?? stops[0],
     "--sky": color(primary, 300),
     "--horizon": color(accent, 100),
     "--ridge": color(accent, 400),
@@ -80,6 +82,11 @@ export function PalettePreview({ palettes, views, gamut }: {
           </figcaption>
         </figure>
       </div>
+      {gradient && (
+        <CopyButton className={styles.gradient} label="Copy CSS gradient" value={gradient}>
+          <code>{gradient}</code>
+        </CopyButton>
+      )}
     </section>
   );
 }
