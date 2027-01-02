@@ -3,7 +3,7 @@
 import { useId, type CSSProperties } from "react";
 import { defaultView, type Configuration } from "@/configuration";
 import { signedOffset, swatchProperties } from "@/palette";
-import type { ISwatchPalette } from "@/types";
+import type { Gamut, ISwatchPalette } from "@/types";
 import styles from "./PalettePreview.module.css";
 
 function Lake() {
@@ -42,9 +42,10 @@ function Lake() {
   );
 }
 
-export function PalettePreview({ palettes, views }: {
+export function PalettePreview({ palettes, views, gamut }: {
   palettes: ISwatchPalette[];
   views: Configuration["views"];
+  gamut: Gamut;
 }) {
   const [primary, accent = primary] = palettes;
   const secondary = palettes.at(-1)!;
@@ -53,8 +54,11 @@ export function PalettePreview({ palettes, views }: {
   const selected = (palette: ISwatchPalette) =>
     views[signedOffset(palette.angleOffset)]?.level ?? defaultView.level;
   const stops = palettes.map(palette => color(palette, selected(palette)));
+  const interpolation = gamut === "p3" ? "oklch" : "srgb";
   const style = {
-    "--backdrop": stops.length === 1 ? stops[0] : `linear-gradient(120deg, ${stops.join(", ")})`,
+    "--backdrop": stops.length === 1
+      ? stops[0]
+      : `linear-gradient(120deg in ${interpolation}, ${stops.join(", ")})`,
     "--sky": color(primary, 300),
     "--horizon": color(accent, 100),
     "--ridge": color(accent, 400),

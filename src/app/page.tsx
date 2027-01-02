@@ -308,7 +308,7 @@ export default function Home() {
             hue={rotatedHue(Math.round(options.hueAngle), palette.angleOffset)}
           />
         ))}
-        <PalettePreview palettes={palettes} views={views} />
+        <PalettePreview palettes={palettes} views={views} gamut={gamut} />
       </div>
       <div
         style={{
