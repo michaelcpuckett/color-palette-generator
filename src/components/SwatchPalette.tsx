@@ -21,7 +21,7 @@ export const SwatchPalette = memo(function SwatchPalette({ swatchPalette, hue, v
   onChange: (angle: number, view: PaletteView) => void;
 }) {
   const { label, cssIdentifier, swatches } = swatchPalette;
-  const { level, grid, showText } = view;
+  const { level, showText } = view;
   const angle = signedOffset(swatchPalette.angleOffset);
   const ramp = useRef<HTMLDivElement>(null);
   const last = swatches.length - 1;
@@ -39,11 +39,9 @@ export const SwatchPalette = memo(function SwatchPalette({ swatchPalette, hue, v
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     if (e.altKey || e.metaKey || e.ctrlKey) return;
-    const rowLength = grid && ramp.current
-      ? getComputedStyle(ramp.current).gridTemplateColumns.split(" ").length : 1;
     const targets: Record<string, number> = {
       ArrowLeft: index - 1, ArrowRight: index + 1,
-      ArrowUp: index - rowLength, ArrowDown: index + rowLength,
+      ArrowUp: index - 1, ArrowDown: index + 1,
       Home: 0, End: last,
     };
     if (e.key in targets) {
@@ -61,17 +59,11 @@ export const SwatchPalette = memo(function SwatchPalette({ swatchPalette, hue, v
           aria-label="Text preview" title="Text preview">
           Aa
         </button>
-        <div className="segment" role="group" aria-label="Swatch layout">
-          <button type="button" onClick={() => onChange(angle, { ...view, grid: false })} aria-pressed={!grid}
-            aria-label="Strip view" title="Strip view"><Icon name="strip" size={16} /><span>Strip</span></button>
-          <button type="button" onClick={() => onChange(angle, { ...view, grid: true })} aria-pressed={grid}
-            aria-label="Grid view" title="Grid view"><Icon name="grid" size={16} /><span>Grid</span></button>
-        </div>
       </div>
-      <div ref={ramp} className={grid ? styles.grid : styles.strip}
+      <div ref={ramp} className={styles.strip}
         role="radiogroup" aria-label={label + " shades"} onKeyDown={onKeyDown}
         onPointerMove={e => {
-          if (grid || !(e.buttons & 1)) return;
+          if (!(e.buttons & 1)) return;
           const rect = e.currentTarget.getBoundingClientRect();
           move(Math.floor((e.clientX - rect.left) / rect.width * swatches.length));
         }}>
@@ -88,10 +80,10 @@ export const SwatchPalette = memo(function SwatchPalette({ swatchPalette, hue, v
               onPointerDown={e => {
                 if (e.button !== 0) return;
                 move(i);
-                if (!grid) e.currentTarget.setPointerCapture(e.pointerId);
+                e.currentTarget.setPointerCapture(e.pointerId);
               }}
               onPointerUp={e => {
-                if (!grid && e.pointerType === "mouse") {
+                if (e.pointerType === "mouse") {
                   (ramp.current?.children[index] as HTMLButtonElement)?.focus({ preventScroll: true });
                 }
               }}>

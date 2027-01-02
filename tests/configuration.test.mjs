@@ -38,27 +38,27 @@ test("Lightness uses percentages in links and selects the base on both scales", 
 });
 
 test("unlocking preserves full precision until a Lightness edit moves the base", () => {
-  const brand = parseConfiguration("#hex=8ace00&grid=0");
-  assert.deepEqual(parseConfiguration("#hex=8ace00&grid=0&lock=1&lightness=32.1"), brand);
+  const brand = parseConfiguration("#hex=8ace00");
+  assert.deepEqual(parseConfiguration("#hex=8ace00&lock=1&lightness=32.1"), brand);
   assert.deepEqual(withOptions(brand, { ...brand.options, lightness: 0.321 }), brand);
   const unlocked = withOptions(brand, {
     ...brand.options, startingColor: { ...brand.options.startingColor, locked: false },
   });
   assert.equal(unlocked.options.lightness, parseStartingColor("8ace00").lightness);
   assert.deepEqual(generatePalettes(unlocked.options), generatePalettes(brand.options));
-  assert.equal(configurationHash(unlocked), "#hex=8ace00&lock=0&grid=0");
+  assert.equal(configurationHash(unlocked), "#hex=8ace00&lock=0");
   assert.equal(unlocked.views[0].level, 300);
   const edited = withOptions(unlocked, { ...unlocked.options, lightness: 0.321 });
-  assert.deepEqual(edited.views[0], { level: 700, grid: true, showText: true });
+  assert.deepEqual(edited.views[0], { level: 700, showText: true });
   const hash = configurationHash(edited);
-  assert.equal(hash, "#hex=8ace00&lightness=32.1&lock=0&grid=0");
+  assert.equal(hash, "#hex=8ace00&lightness=32.1&lock=0");
   assert.deepEqual(parseConfiguration(hash), edited);
   const [palette] = generatePalettes(edited.options);
   const base = palette.swatches.find(s => s.level === palette.startingLevel);
   assert.equal(base.level, 700);
   assert.equal(base.srgb.background, "#243b00");
   const locked = withOptions(edited, { ...edited.options, startingColor: parseStartingColor(base.srgb.background) });
-  assert.equal(configurationHash(locked), "#hex=243b00&grid=0");
+  assert.equal(configurationHash(locked), "#hex=243b00");
   assert.deepEqual(parseConfiguration(configurationHash(locked)), locked);
   const cleared = withOptions(edited, { ...edited.options, startingColor: undefined });
   assert.equal(cleared.options.lightness, 0.54);
@@ -66,13 +66,13 @@ test("unlocking preserves full precision until a Lightness edit moves the base",
 });
 
 test("starting colors select the source shade and preserve display and harmony preferences", () => {
-  const original = parseConfiguration("#angles=180&grid=0&text=180&shades=0:300,180:800&gamut=p3");
+  const original = parseConfiguration("#angles=180&text=180&shades=0:300,180:800&gamut=p3");
   const startingColor = parseStartingColor("abc");
   const { hueAngle, chromaValue } = startingColor;
   const config = withOptions(original, { ...original.options, hueAngle, chromaValue, startingColor });
-  assert.deepEqual(config.views[0], { level: 200, grid: true, showText: false });
+  assert.deepEqual(config.views[0], { level: 200, showText: false });
   assert.deepEqual(config.views[180], original.views[180]);
-  assert.equal(configurationHash(config), "#hex=aabbcc&angles=180&grid=0&text=180&shades=180:800&gamut=p3");
+  assert.equal(configurationHash(config), "#hex=aabbcc&angles=180&text=180&shades=180:800&gamut=p3");
   assert.deepEqual(parseConfiguration(configurationHash(config)), config);
   const fine = withOptions(config, { ...config.options, scale: "fine" });
   assert.equal(fine.views[0].level, 200);
@@ -83,12 +83,12 @@ test("starting colors select the source shade and preserve display and harmony p
 });
 
 test("brand shade overrides are independent of the lock, inspector and color edits", () => {
-  const auto = parseConfiguration("#hex=8ace00&angles=180&grid=0&shades=0:100,180:800");
+  const auto = parseConfiguration("#hex=8ace00&angles=180&shades=0:100,180:800");
   const pinned = withOptions(auto, { ...auto.options, brandShade: 500 });
-  assert.deepEqual(pinned.views[0], { level: 500, grid: true, showText: true });
+  assert.deepEqual(pinned.views[0], { level: 500, showText: true });
   assert.deepEqual(pinned.views[180], auto.views[180]);
   assert.equal(pinned.options.startingColor.locked, true);
-  assert.equal(configurationHash(pinned), "#hex=8ace00&brandShade=500&angles=180&grid=0&shades=180:800");
+  assert.equal(configurationHash(pinned), "#hex=8ace00&brandShade=500&angles=180&shades=180:800");
   assert.deepEqual(parseConfiguration(configurationHash(pinned)), pinned);
   const inspected = parseConfiguration("#hex=8ace00&brandShade=500&shades=0:200");
   assert.equal(inspected.views[0].level, 200);
@@ -150,7 +150,7 @@ test("the brand inspector follows the closest shade through scale changes and sh
 
 test("clearing a brand color removes the lock and marker without resetting other settings", () => {
   for (const lock of ["0", "1"]) {
-    const before = parseConfiguration(`#hex=2563eb&lock=${lock}&angles=180&scale=fine&grid=0&gamut=srgb`);
+    const before = parseConfiguration(`#hex=2563eb&lock=${lock}&angles=180&scale=fine&text=180&gamut=srgb`);
     const cleared = withOptions(before, { ...before.options, startingColor: undefined });
     assert.equal(cleared.options.startingColor, undefined);
     assert.equal(cleared.options.hueAngle, 263);
@@ -158,7 +158,7 @@ test("clearing a brand color removes the lock and marker without resetting other
     assert.deepEqual(cleared.views, before.views);
     assert.equal(generatePalettes(cleared.options)[0].startingLevel, undefined);
     const hash = configurationHash(cleared);
-    assert.equal(hash, "#hue=263&chroma=0.215&scale=fine&angles=180&grid=0&gamut=srgb");
+    assert.equal(hash, "#hue=263&chroma=0.215&scale=fine&angles=180&text=180&gamut=srgb");
     assert.deepEqual(parseConfiguration(hash), cleared);
   }
 });
@@ -223,7 +223,7 @@ test("preset buttons round-trip through wheel angles and can clear the same set"
 test("completing a partial preset keeps other angles and their inspector settings", () => {
   const close = harmonyPresets.find(p => p.label === "Analogous (Close)");
   const far = harmonyPresets.find(p => p.label === "Analogous (Far)");
-  const config = parseConfiguration("#angles=-60,30,60&grid=30,60");
+  const config = parseConfiguration("#angles=-60,30,60&shades=30:700,60:400");
   const before = config.options.selectedAngles;
   assert.equal(presetState(before, close), "mixed");
   const both = togglePreset(before, close);
@@ -232,7 +232,7 @@ test("completing a partial preset keeps other angles and their inspector setting
   assert.deepEqual(before.analogous, [-60, 30, 60]);
   assert.equal(both.analogous.length, 4);
   const next = withOptions(config, { ...config.options, selectedAngles: togglePreset(both, close) });
-  assert.equal(configurationHash(next), "#angles=-60,60&grid=60");
+  assert.equal(configurationHash(next), "#angles=-60,60&shades=60:400");
 });
 
 test("Tetradic starts at either quarter turn and needs both plus 180° to be complete", () => {
@@ -256,22 +256,30 @@ test("Tetradic starts at either quarter turn and needs both plus 180° to be com
 
 test("the bare URL restores the defaults and Reset needs no fragment", () => {
   assert.equal(configurationHash(defaults), "");
-  for (const hash of ["", "#", "#unrelated", "#angles=&grid=&text="]) {
+  for (const hash of ["", "#", "#unrelated", "#angles=&text="]) {
     assert.deepEqual(parseConfiguration(hash), defaults);
   }
 });
 
+test("older Grid links keep shade and text selections without saving the layout", () => {
+  const hash = "#hex=8ace00&brandShade=350&scale=fine&angles=180&text=180&shades=0:250,180:650&gamut=p3";
+  const restored = parseConfiguration(hash + "&grid=0,180");
+  assert.deepEqual(restored, parseConfiguration(hash));
+  assert.equal(configurationHash(restored), hash);
+  assert.deepEqual(parseConfiguration("#grid=0"), defaults);
+});
+
 test("text defaults on for every palette and can be switched off independently", () => {
-  const config = parseConfiguration("#angles=30&grid=0&shades=30:300");
+  const config = parseConfiguration("#angles=30&shades=0:600,30:300");
   assert.equal(defaultView.showText, true);
   assert.equal(config.views[0].showText, true);
   assert.equal(config.views[30].showText, true);
-  assert.equal(configurationHash(config), "#angles=30&grid=0&shades=30:300");
+  assert.equal(configurationHash(config), "#angles=30&shades=0:600,30:300");
   config.views[0].showText = false;
-  assert.equal(configurationHash(config), "#angles=30&grid=0&text=30&shades=30:300");
+  assert.equal(configurationHash(config), "#angles=30&text=30&shades=0:600,30:300");
   assert.deepEqual(parseConfiguration(configurationHash(config)), config);
   config.views[30].showText = false;
-  assert.equal(configurationHash(config), "#angles=30&grid=0&text=none&shades=30:300");
+  assert.equal(configurationHash(config), "#angles=30&text=none&shades=0:600,30:300");
   assert.deepEqual(parseConfiguration(configurationHash(config)), config);
   assert.equal(parseConfiguration("#text=none").views[0].showText, false);
 });
@@ -300,9 +308,9 @@ test("Standard is the default and old swatch counts map to the nearest scale", (
 });
 
 test("switching scales keeps each inspector on an available shade", () => {
-  const fine = parseConfiguration("#scale=fine&angles=-60,30,180&grid=0&text=180&shades=0:50,-60:150,30:700,180:950");
+  const fine = parseConfiguration("#scale=fine&angles=-60,30,180&text=180&shades=0:50,-60:150,30:700,180:950");
   const standard = withOptions(fine, { ...fine.options, scale: "standard" });
-  assert.equal(configurationHash(standard), "#angles=-60,30,180&grid=0&text=180&shades=0:100,-60:200,30:700,180:900");
+  assert.equal(configurationHash(standard), "#angles=-60,30,180&text=180&shades=0:100,-60:200,30:700,180:900");
   assert.deepEqual(withOptions(standard, fine.options).views, standard.views);
 });
 
@@ -313,14 +321,14 @@ test("a bookmark restores the same palettes, CSS and independent views", () => {
       selectedAngles: { analogous: [-60, 30], complementary: [180] },
     },
     views: {
-      0: { level: 50, grid: true, showText: false },
-      [-60]: { level: 950, grid: true, showText: true },
-      180: { level: 350, grid: false, showText: false },
+      0: { level: 50, showText: false },
+      [-60]: { level: 950, showText: true },
+      180: { level: 350, showText: false },
     },
     theme: "dark",
   };
   const hash = configurationHash(config);
-  assert.equal(hash, "#hue=210&chroma=0&scale=fine&angles=-60,30,180&grid=0,-60&text=-60,30&shades=0:50,-60:950,180:350&theme=dark");
+  assert.equal(hash, "#hue=210&chroma=0&scale=fine&angles=-60,30,180&text=-60,30&shades=0:50,-60:950,180:350&theme=dark");
   const restored = parseConfiguration(new URL(hash, "https://example.com/").hash);
   assert.deepEqual(restored, config);
   assert.equal(paletteCss(generatePalettes(restored.options)), paletteCss(generatePalettes(config.options)));
@@ -341,20 +349,20 @@ test("all combinations of the eleven angles have stable, ordered bookmarks", () 
 });
 
 test("bad values do not break other fields or add unselected palettes", () => {
-  const restored = parseConfiguration("#hue=NaN&chroma=0.23&swatches=100000&angles=-30,-30,45,%ZZ&text=30&grid=0&shades=0:1001,-30:-1,45:100&theme=purple");
+  const restored = parseConfiguration("#hue=NaN&chroma=0.23&swatches=100000&angles=-30,-30,45,%ZZ&text=30&shades=0:1001,-30:-1,45:100&theme=purple");
   assert.deepEqual(restored, {
     options: { ...defaults.options, chromaValue: 0.23, selectedAngles: { analogous: [-30] } },
-    views: { 0: { grid: true, level: 500, showText: true } },
+    views: {},
   });
   assert.deepEqual(parseConfiguration("#hue=361&chroma=1&swatches=2"), defaults);
 });
 
 test("a view follows a hue change but is discarded when its palette is removed", () => {
-  const config = parseConfiguration("#scale=fine&angles=-30,30&grid=-30,30&shades=0:250,-30:750");
+  const config = parseConfiguration("#scale=fine&angles=-30,30&shades=0:250,-30:750,30:650");
   const moved = withOptions(config, { ...config.options, hueAngle: 150 });
   assert.deepEqual(moved.views, config.views);
   const selectedAngles = toggleHarmony(moved.options.selectedAngles, "analogous", -30);
   const remaining = withOptions(moved, { ...moved.options, selectedAngles });
   assert.equal(remaining.views[-30], undefined);
-  assert.equal(configurationHash(remaining), "#hue=150&scale=fine&angles=30&grid=30&shades=0:250");
+  assert.equal(configurationHash(remaining), "#hue=150&scale=fine&angles=30&shades=0:250,30:650");
 });

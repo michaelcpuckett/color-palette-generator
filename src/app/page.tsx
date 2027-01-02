@@ -77,8 +77,8 @@ function About({ hue }: { hue: number }) {
         always include both formats.
       </p>
       <p>
-        Bookmark this page or use Copy link to reopen your settings, selected
-        shades and palette layouts. Reset clears the settings from the URL.
+        Bookmark this page or use Copy link to reopen your settings and
+        selected shades. Reset clears the settings from the URL.
       </p>
       <h3>Color harmonies</h3>
       <p>
@@ -132,8 +132,8 @@ function About({ hue }: { hue: number }) {
       </p>
       <h3>Inspect a swatch</h3>
       <p>
-        Select any shade or use the arrow keys to move along the palette. Grid
-        view shows every shade number. Select a color value to copy it.
+        Tap a shade, drag along the strip or use the arrow keys to move
+        between shades. Select a color value to copy it.
       </p>
       <p>
         Each swatch uses black or white text, whichever gives the higher{" "}

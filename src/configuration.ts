@@ -14,7 +14,7 @@ export type GeneratorOptions = {
   selectedAngles: HarmonySelection;
 };
 
-export type PaletteView = { level: number; grid: boolean; showText: boolean };
+export type PaletteView = { level: number; showText: boolean };
 export type Theme = "light" | "dark";
 export type Configuration = {
   options: GeneratorOptions;
@@ -24,7 +24,7 @@ export type Configuration = {
   gamut?: Gamut;
 };
 
-export const defaultView: PaletteView = { level: 500, grid: false, showText: true };
+export const defaultView: PaletteView = { level: 500, showText: true };
 export const defaults: Configuration = {
   options: { hueAngle: 0, chromaValue: 0.15, lightness: defaultLightness, scale: "standard", selectedAngles: {} },
   views: {},
@@ -79,7 +79,7 @@ export function withOptions(config: Configuration, options: GeneratorOptions): C
       (moved && (config.views[0] ?? defaultView).level === primaryLevel(previous)))) {
     const level = primaryLevel(options);
     const view = views[0] ?? defaultView;
-    if (options.startingColor || level !== defaultView.level || view.grid || !view.showText) {
+    if (options.startingColor || level !== defaultView.level || !view.showText) {
       views[0] = { ...view, level };
     } else {
       delete views[0];
@@ -107,7 +107,6 @@ export function configurationHash({ options, views, theme, gamut }: Configuratio
   if (angles.length) fields.set("angles", angles.join(","));
 
   const offsets = [0, ...angles];
-  const grid = offsets.filter(angle => views[angle]?.grid);
   const text = offsets.filter(angle => views[angle]?.showText ?? defaultView.showText);
   const shades = offsets.flatMap(angle => {
     const level = views[angle]?.level;
@@ -115,7 +114,6 @@ export function configurationHash({ options, views, theme, gamut }: Configuratio
     const initial = angle === 0 ? primaryLevel(options) : defaultView.level;
     return level === initial ? [] : [angle + ":" + level];
   });
-  if (grid.length) fields.set("grid", grid.join(","));
   if (text.length !== offsets.length) fields.set("text", text.join(",") || "none");
   if (shades.length) fields.set("shades", shades.join(","));
   if (theme) fields.set("theme", theme);
@@ -168,7 +166,6 @@ export function parseConfiguration(hash: string): Configuration {
     scale,
     selectedAngles,
   };
-  const grid = list("grid");
   const text = list("text");
   // Existing links list the palettes with text. An omitted list now means all of them.
   const offsets = [0, ...activeAngles(selectedAngles)];
@@ -182,11 +179,10 @@ export function parseConfiguration(hash: string): Configuration {
   for (const angle of offsets) {
     const initial = angle === 0 ? primaryLevel(options) : defaultView.level;
     const level = nearestShade(shades.get(angle) ?? initial, scale);
-    const isGrid = grid.has(String(angle));
     const showText = explicitText ? text.has(String(angle)) : defaultView.showText;
     if ((angle === 0 && startingColor) || initial !== defaultView.level || level !== defaultView.level ||
-        isGrid || showText !== defaultView.showText) {
-      views[angle] = { level, grid: isGrid, showText };
+        showText !== defaultView.showText) {
+      views[angle] = { level, showText };
     }
   }
   const theme = fields.get("theme");

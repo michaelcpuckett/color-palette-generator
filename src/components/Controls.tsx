@@ -15,8 +15,6 @@ const paths = {
   copy: <><rect x="8" y="8" width="12" height="13" rx="2" /><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1" /></>,
   link: <><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.8 1.8" /><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.8-1.8" /></>,
   check: <path d="m5 12 4.5 4.5L19 7" />,
-  grid: <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />,
-  strip: <path d="M3 4h18v16H3zM9 4v16m6-16v16" />,
   close: <path d="m6 6 12 12M6 18 18 6" />,
   download: <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />,
   prev: <path d="m15 6-6 6 6 6" />,
