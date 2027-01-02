@@ -37,7 +37,7 @@ function activeAngles(selection: HarmonySelection) {
 }
 
 function primaryLevel(options: GeneratorOptions) {
-  const manual = options.startingColor && resolveBrandShade(options.brandShade, options.scale);
+  const manual = resolveBrandShade(options.brandShade, options.scale);
   return manual ?? startingLevel(options, options.scale);
 }
 
@@ -57,7 +57,7 @@ export function withOptions(config: Configuration, options: GeneratorOptions): C
     };
     delete options.startingColor;
   }
-  if ("brandShade" in options && (!options.startingColor || resolveBrandShade(options.brandShade, "fine") === undefined)) {
+  if ("brandShade" in options && (cleared || resolveBrandShade(options.brandShade, "fine") === undefined)) {
     options = { ...options };
     delete options.brandShade;
   }
@@ -92,10 +92,8 @@ export function configurationHash({ options, views, theme, gamut }: Configuratio
   const { hueAngle, chromaValue, lightness, scale, selectedAngles, startingColor } = options;
   const angles = activeAngles(selectedAngles);
   const fields = new URLSearchParams();
-  if (startingColor) {
-    fields.set("hex", startingColor.hex.slice(1));
-    if (options.brandShade !== undefined) fields.set("brandShade", String(options.brandShade));
-  }
+  if (startingColor) fields.set("hex", startingColor.hex.slice(1));
+  if (options.brandShade !== undefined) fields.set("brandShade", String(options.brandShade));
   const base = startingColor ?? defaults.options;
   if (!startingColor?.locked) {
     if (hueAngle !== base.hueAngle) fields.set("hue", String(hueAngle));
@@ -148,7 +146,7 @@ export function parseConfiguration(hash: string): Configuration {
   const scale = fine ? "fine" : "standard";
   const startingColor = parseStartingColor(fields.get("hex") ?? "");
   const shade = fields.get("brandShade") ?? "";
-  const brandShade = startingColor && /^\d{2,3}$/.test(shade) ? resolveBrandShade(Number(shade), "fine") : undefined;
+  const brandShade = /^\d{2,3}$/.test(shade) ? resolveBrandShade(Number(shade), "fine") : undefined;
   const lightness = number("lightness", 0, 100, NaN);
   // Older shared links with slider overrides allowed the source shade to change.
   if (startingColor) {

@@ -53,8 +53,25 @@ test("every manual shade preserves the brand, harmony lightness and exported CSS
       }
     }
   }
-  const noBrand = { hueAngle: 20, chromaValue: 0.1, lightness: 0.54 };
-  assert.deepEqual(generatePalettes({ ...noBrand, brandShade: 800 }), generatePalettes(noBrand));
+});
+
+test("manual shade placement preserves the slider color in both gamuts without a hex", () => {
+  const options = { hueAngle: 145, chromaValue: 0.3, lightness: 0.7, selectedAngles: { complementary: [180] } };
+  const expected = previewSwatch(options.chromaValue, options.hueAngle, options.lightness);
+  assert.equal(new Color(expected.p3.background).inGamut("srgb"), false);
+  for (const [scale, brandShade] of [["standard", 800], ["fine", 350]]) {
+    const palettes = generatePalettes({ ...options, scale, brandShade });
+    const [primary, opposite] = palettes;
+    assert.equal(primary.baseLevel, brandShade);
+    assert.equal(primary.startingLevel, undefined);
+    assert.equal(opposite.baseLevel, undefined);
+    const base = primary.swatches.find(s => s.level === brandShade);
+    assert.deepEqual(base, { ...expected, level: brandShade });
+    const css = paletteCss(palettes);
+    for (const gamut of ["srgb", "p3"]) {
+      assert.ok(css.includes("--primary-" + brandShade + ": " + expected[gamut].background + ";"));
+    }
+  }
 });
 
 test("compressed manual scales warn and stay ordered even at the limits of sRGB", () => {

@@ -41,21 +41,21 @@ function About({ hue }: { hue: number }) {
   return (
     <div className={styles.about}>
       <p>
-        Set your base color with Hue, Chroma and Lightness. Lightness starts
-        at 54%. Moving it adjusts the lighter and darker shades around
-        your base color.
+        Set your base color with Hue, Chroma and Lightness, or enter a hex
+        color. The triangle marks the base color in the Primary palette.
+        The outline follows the shade you’re inspecting.
       </p>
       <p>
-        Paste a hex color or use the color picker to lock all three sliders.
-        The triangle marks your brand color. Unlock to adjust it, then lock
-        again to keep the new hex.
+        Under Base color, leave Auto selected for the closest match or choose
+        a Primary shade to keep your base at that number as you adjust the
+        sliders. Standard shows the nearest available shade and Fine restores
+        your exact choice.
       </p>
       <p>
-        Under Brand color, leave Auto selected for the closest match or
-        choose a Primary shade to keep your color at that number, even
-        while locked. Standard shows the nearest available shade and Fine
-        restores your exact choice. Clearing the hex restores Auto and
-        resets Lightness to 54%.
+        Entering a hex color or using the color picker locks all three sliders.
+        You can still change the shade number while locked. Unlock to adjust
+        the color, then lock again to keep the new hex. Clearing the hex
+        restores Auto and resets Lightness to 54%.
       </p>
       <p>
         Standard gives you nine shades from 100 to 900. Fine adds a shade
@@ -65,11 +65,11 @@ function About({ hue }: { hue: number }) {
         scales can change which shade is closest.
       </p>
       <p>
-        Your exact brand color takes the place of the matching shade in both
-        previews. The generator adjusts lighter and darker shades toward
+        A locked hex color stays exact in both previews.
+        The generator adjusts lighter and darker shades toward
         a common step size. It checks the exported colors separately in
         sRGB and Display P3 and keeps the more even spacing. When both scales
-        place your brand at the same level, their shared shades stay identical.
+        place your base color at the same level, their shared shades stay identical.
       </p>
       <p>
         Color preview switches between sRGB hex and Display P3 values expressed

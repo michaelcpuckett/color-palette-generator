@@ -168,32 +168,27 @@ function StartingColorField({
     <div>
       <div className={styles.scale}>
         <div className={styles.brandLabel}>
-          <label htmlFor="startingHex">Brand color</label>
-          {hasBrandColor ? (
-            <>
-              <span hidden id="brandStatus">
-                {locked ? "Locked at " : ""}Primary {base.level}
-              </span>
-              <select
-                className={styles.brandShade}
-                aria-label="Brand shade"
-                aria-describedby="hexHint"
-                title="Choose the Primary shade for your brand color"
-                value={manual ? base.level : "auto"}
-                onChange={(e) => onChange({
-                  ...options,
-                  brandShade: e.target.value === "auto" ? undefined : Number(e.target.value),
-                })}
-              >
-                <option value="auto">Auto · {autoLevel}</option>
-                {swatches.map(({ level }) => (
-                  <option key={level} value={level}>Primary {level}</option>
-                ))}
-              </select>
-            </>
-          ) : (
-            <span className={styles.range} id="brandStatus">Optional hex color</span>
-          )}
+          <label htmlFor="baseShade">Base color</label>
+          <span hidden id="brandStatus">
+            {locked ? "Locked at " : ""}Primary {base.level}
+          </span>
+          <select
+            id="baseShade"
+            className={styles.brandShade}
+            aria-label="Base color shade"
+            aria-describedby="hexHint"
+            title="Choose the Primary shade for your base color"
+            value={manual ? base.level : "auto"}
+            onChange={(e) => onChange({
+              ...options,
+              brandShade: e.target.value === "auto" ? undefined : Number(e.target.value),
+            })}
+          >
+            <option value="auto">Auto · {autoLevel}</option>
+            {swatches.map(({ level }) => (
+              <option key={level} value={level}>Primary {level}</option>
+            ))}
+          </select>
         </div>
         <div className={styles.hex}>
           <span className={styles.picker}>
@@ -212,9 +207,10 @@ function StartingColorField({
             type="text"
             autoComplete="off"
             spellCheck={false}
+            aria-label="Optional hex color"
             aria-describedby="brandStatus hexHint"
             aria-invalid={error}
-            placeholder="Hex color"
+            placeholder="Optional hex"
             value={value}
             onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => {
@@ -275,7 +271,7 @@ function StartingColorField({
         </div>
       </div>
       <div id="hexHint" role="status" className={styles.note}>
-        {error ? "Enter a 3- or 6-digit hex color, such as #2563EB." : hasBrandColor && crowded ? (
+        {error ? "Enter a 3- or 6-digit hex color, such as #2563EB." : crowded ? (
           <>
             <Icon name="info" size={16} />
             <span>Some shades are close together. Try Auto · {autoLevel} for more contrast between shades.</span>

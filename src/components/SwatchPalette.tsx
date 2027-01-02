@@ -69,12 +69,13 @@ export const SwatchPalette = memo(function SwatchPalette({ swatchPalette, hue, v
         }}>
         {swatches.map((swatch, i) => {
           const { level } = swatch;
-          const starting = level === swatchPalette.startingLevel;
+          const isBase = level === swatchPalette.baseLevel;
+          const baseLabel = level === swatchPalette.startingLevel ? "Brand color" : "Base color";
           const props = swatchProperties(cssIdentifier, level);
           return (
             <button type="button" key={level} role="radio" aria-checked={index === i}
-              title={starting ? "Brand color" : undefined}
-              aria-label={`Shade ${level}, ${starting ? "brand color, " : ""}${swatch[gamut].background}`}
+              title={isBase ? baseLabel : undefined}
+              aria-label={`Shade ${level}, ${isBase ? baseLabel + ", " : ""}${swatch[gamut].background}`}
               tabIndex={index === i ? 0 : -1}
               onClick={e => { if (e.detail === 0) move(i); }}
               onPointerDown={e => {
@@ -92,7 +93,7 @@ export const SwatchPalette = memo(function SwatchPalette({ swatchPalette, hue, v
                 color: `var(${props.text})`,
               }}>
                 {showText ? <b>Aa</b> : i === index && <Icon name="check" size={21} />}
-                {starting && <span className={styles.marker} aria-hidden="true" />}
+                {isBase && <span className={styles.marker} aria-hidden="true" />}
               </span>
               <span className={styles.level}
                 data-medium={swatches.length === 9 ? i % 2 === 0 : level % 100 === 0}

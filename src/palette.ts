@@ -565,9 +565,10 @@ export function generatePalettes({
   }
 
   // Explicit counts retain fixed lightness samples for the gamut comparison tool.
-  const manual = startingColor && numSwatches === undefined ? resolveBrandShade(brandShade, scale) : undefined;
-  const levels = manual === undefined && lightness !== undefined && numSwatches === undefined
-    ? startingLevels({ hueAngle, chromaValue, lightness }) : undefined;
+  const base = lightness !== undefined && numSwatches === undefined
+    ? { hueAngle, chromaValue, lightness } : undefined;
+  const manual = base && resolveBrandShade(brandShade, scale);
+  const levels = base && manual === undefined ? startingLevels(base) : undefined;
   const anchor = manual ?? levels?.[scale];
   // Generate and validate the shared ramp once, then select the requested levels.
   const shared = spacing === "redistributed" && (manual !== undefined

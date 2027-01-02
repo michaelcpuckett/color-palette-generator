@@ -115,6 +115,26 @@ test("brand shade overrides are independent of the lock, inspector and color edi
   assert.doesNotMatch(configurationHash(cleared), /brandShade/);
 });
 
+test("a manual slider shade survives edits, scale changes and links without a hex", () => {
+  const initial = parseConfiguration("#scale=fine");
+  const pinned = withOptions(initial, { ...initial.options, brandShade: 350 });
+  const edited = withOptions(pinned, { ...pinned.options, lightness: 0.8 });
+  assert.equal(edited.views[0].level, 350);
+  assert.equal(configurationHash(edited), "#brandShade=350&lightness=80&scale=fine");
+  const standard = withOptions(edited, { ...edited.options, scale: "standard" });
+  assert.equal(standard.views[0].level, 400);
+  assert.equal(generatePalettes(standard.options)[0].baseLevel, 400);
+  const restored = parseConfiguration(configurationHash(standard));
+  assert.deepEqual(withOptions(restored, { ...restored.options, scale: "fine" }), edited);
+
+  const inspected = parseConfiguration(configurationHash(standard) + "&shades=0:500");
+  assert.equal(inspected.views[0].level, 500);
+  assert.equal(generatePalettes(inspected.options)[0].baseLevel, 400);
+  assert.deepEqual(parseConfiguration(configurationHash(inspected)), inspected);
+  const auto = withOptions(inspected, { ...inspected.options, brandShade: undefined });
+  assert.deepEqual(auto, parseConfiguration("#lightness=80"));
+});
+
 test("Fine-only brand shades survive Standard and bookmarks, invalid overrides are ignored", () => {
   for (const [level, nearest] of [[50, 100], [350, 400], [950, 900]]) {
     const fine = parseConfiguration("#hex=8ace00&brandShade=" + level + "&scale=fine");
@@ -128,8 +148,9 @@ test("Fine-only brand shades survive Standard and bookmarks, invalid overrides a
   }
   for (const value of ["", "0", "123", "300.5", "1000", "-100", "auto", "500abc"]) {
     assert.deepEqual(parseConfiguration("#hex=abc&brandShade=" + value), parseConfiguration("#hex=abc"));
+    assert.deepEqual(parseConfiguration("#brandShade=" + value), defaults);
   }
-  assert.deepEqual(parseConfiguration("#brandShade=500"), defaults);
+  assert.equal(configurationHash(parseConfiguration("#brandShade=500")), "#brandShade=500");
 });
 
 test("the brand inspector follows the closest shade through scale changes and shared links", () => {
@@ -148,7 +169,7 @@ test("the brand inspector follows the closest shade through scale changes and sh
   }
 });
 
-test("clearing a brand color removes the lock and marker without resetting other settings", () => {
+test("clearing a brand color releases the lock and keeps a slider base", () => {
   for (const lock of ["0", "1"]) {
     const before = parseConfiguration(`#hex=2563eb&lock=${lock}&angles=180&scale=fine&text=180&gamut=srgb`);
     const cleared = withOptions(before, { ...before.options, startingColor: undefined });
@@ -156,7 +177,9 @@ test("clearing a brand color removes the lock and marker without resetting other
     assert.equal(cleared.options.hueAngle, 263);
     assert.equal(cleared.options.chromaValue, 0.215);
     assert.deepEqual(cleared.views, before.views);
-    assert.equal(generatePalettes(cleared.options)[0].startingLevel, undefined);
+    const [primary] = generatePalettes(cleared.options);
+    assert.equal(primary.startingLevel, undefined);
+    assert.equal(primary.baseLevel, cleared.views[0].level);
     const hash = configurationHash(cleared);
     assert.equal(hash, "#hue=263&chroma=0.215&scale=fine&angles=180&text=180&gamut=srgb");
     assert.deepEqual(parseConfiguration(hash), cleared);
