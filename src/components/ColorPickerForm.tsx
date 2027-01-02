@@ -41,9 +41,11 @@ function Slider({
   onChange: (value: number) => void;
 }) {
   const [draft, setDraft] = useState<string>();
-  const display =
-    step === 1 ? String(Math.round(value)) : value.toFixed(3).replace(/0$/, "");
   const degrees = name === "hueAngle";
+  const percent = name === "lightness";
+  const display = degrees ? String(Math.round(value))
+    : percent ? String(Number(value.toFixed(1)))
+    : value.toFixed(3).replace(/0$/, "");
 
   function commit() {
     if (draft?.trim() && Number.isFinite(Number(draft))) {
@@ -76,9 +78,9 @@ function Slider({
             if (e.key === "Escape") setDraft(undefined);
           }}
         />
-        {degrees && draft === undefined && (
+        {(degrees || percent) && draft === undefined && (
           <span style={{ left: `calc(50% + ${(display.length - 1) / 2}ch)` }}>
-            °
+            {degrees ? "°" : "%"}
           </span>
         )}
       </div>
@@ -91,7 +93,7 @@ function Slider({
         step={step}
         disabled={disabled}
         value={display}
-        aria-valuetext={display + (degrees ? " degrees" : "")}
+        aria-valuetext={display + (degrees ? " degrees" : percent ? " percent" : "")}
         style={{ "--fill": track } as CSSProperties}
         onChange={(e) => onChange(e.target.valueAsNumber)}
       />
@@ -141,8 +143,7 @@ function StartingColorField({
       return;
     }
     cancel();
-    const { hueAngle, chromaValue } = startingColor;
-    onChange({ ...options, startingColor, hueAngle, chromaValue });
+    onChange({ ...options, startingColor });
   }
 
   function toggleLock() {
@@ -243,7 +244,7 @@ function StartingColorField({
               aria-describedby="brandStatus"
               onClick={toggleLock}
               title={
-                locked ? "Unlock to edit Hue and Chroma" : "Lock brand color"
+                locked ? "Unlock to edit Hue, Chroma and Lightness" : "Lock brand color"
               }
             >
               <Icon name={locked ? "lock" : "unlock"} size={17} />
@@ -269,7 +270,7 @@ function HarmonyWheel({
   gamut,
   base,
 }: PickerProps & { gamut: Gamut; base: Swatch }) {
-  const { hueAngle, chromaValue, selectedAngles, startingColor } = options;
+  const { hueAngle, chromaValue, selectedAngles, lightness } = options;
   const [hovered, setHovered] = useState<number>();
   const [focused, setFocused] = useState<number>();
   const preview = clockwise.find(({ angle }) => angle === (hovered ?? focused));
@@ -284,7 +285,7 @@ function HarmonyWheel({
           : previewSwatch(
               chromaValue,
               rotatedHue(hueAngle, angle),
-              startingColor?.lightness,
+              lightness,
             )[gamut];
       styles[angle] = {
         "--angle": `${angle}deg`,
@@ -293,7 +294,7 @@ function HarmonyWheel({
       } as CSSProperties;
     }
     return styles;
-  }, [base, chromaValue, hueAngle, gamut, startingColor]);
+  }, [base, chromaValue, hueAngle, gamut, lightness]);
 
   return (
     <div className={styles.wheel} role="group" aria-label="Harmonies">
@@ -408,11 +409,11 @@ export function ColorPickerForm({
   supportsP3?: boolean;
   onGamutChange: (gamut: Gamut) => void;
 }) {
-  const { hueAngle, chromaValue, scale } = options;
+  const { hueAngle, chromaValue, lightness, scale } = options;
   const locked = options.startingColor?.locked ?? false;
   const step = shadeSteps[scale];
   const base = primary.swatches.find(
-    (swatch) => swatch.level === (primary.startingLevel ?? 500),
+    (swatch) => swatch.level === (primary.baseLevel ?? 500),
   )!;
 
   return (
@@ -442,6 +443,17 @@ export function ColorPickerForm({
           step={0.001}
           track={`linear-gradient(to right, oklch(75% 0 0), oklch(62% 0.33 ${hueAngle}))`}
           onChange={(chromaValue) => onChange({ ...options, chromaValue })}
+        />
+        <Slider
+          name="lightness"
+          label="Lightness"
+          disabled={locked}
+          value={lightness * 100}
+          min={0}
+          max={100}
+          step={0.1}
+          track={`linear-gradient(to right, #000, oklch(25% ${chromaValue} ${hueAngle}), oklch(50% ${chromaValue} ${hueAngle}), oklch(75% ${chromaValue} ${hueAngle}), #fff)`}
+          onChange={(value) => onChange({ ...options, lightness: Math.round(value * 10) / 1000 })}
         />
         <div className={styles.scale}>
           <div>

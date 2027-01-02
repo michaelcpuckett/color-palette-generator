@@ -14,6 +14,7 @@ export function nearestShade(level: number, scale: ShadeScale) {
 type PaletteOptions = {
   hueAngle: number;
   chromaValue: number;
+  lightness?: number;
   startingColor?: StartingColor;
   enabledHarmonyTypes?: readonly IHarmonyType[];
   selectedAngles?: HarmonySelection;
@@ -128,7 +129,7 @@ const white = new Color("#fff");
 const black = new Color("#000");
 const minLightness = 0.1;
 const maxLightness = 0.98;
-const midpoint = (minLightness + maxLightness) / 2;
+export const defaultLightness = (minLightness + maxLightness) / 2;
 
 export type StartingColor = {
   hex: string;
@@ -157,17 +158,22 @@ export function parseStartingColor(input: string): StartingColor | undefined {
   };
 }
 
-function startingLevels(color: StartingColor) {
+type BaseColor = Pick<StartingColor, "hueAngle" | "chromaValue" | "lightness">;
+
+function startingLevels(color: BaseColor) {
   // Match the unanchored P3 ramp before rounding so the preview gamut never
   // moves the brand. Include every shade available on the chosen scale.
   const natural = perceptualRamp("p3", color.hueAngle, color.chromaValue);
+  // A slider can request more chroma than the display can show. Match the
+  // realizable color, especially at 0% and 100% where chroma must be zero.
+  const targetChroma = fitChroma(color.lightness, color.chromaValue, color.hueAngle, "p3").coords[1];
   const closest = { standard: 100, fine: 50 };
   let bestStandard = Infinity;
   let bestFine = Infinity;
   for (let level = shadeSteps.fine; level < 1000; level += shadeSteps.fine) {
     const [lightness, chroma] = natural(level).coords;
     // All candidates share the brand hue, so OKLab ΔE reduces to two axes.
-    const distance = Math.hypot(lightness - color.lightness, chroma - color.chromaValue);
+    const distance = Math.hypot(lightness - color.lightness, chroma - targetChroma);
     if (distance < bestFine) {
       closest.fine = level;
       bestFine = distance;
@@ -180,7 +186,7 @@ function startingLevels(color: StartingColor) {
   return closest;
 }
 
-export function startingLevel(color: StartingColor, scale: ShadeScale) {
+export function startingLevel(color: BaseColor, scale: ShadeScale) {
   return startingLevels(color)[scale];
 }
 
@@ -281,7 +287,7 @@ function chromaSampler(hue: number, gamut: Gamut) {
 
 // Both scales use the same path. A brand splits it into two independently
 // spaced sections so its exact shade never moves.
-function perceptualRamp(gamut: Gamut, hue: number, chroma: number, anchor?: number, lightness = midpoint) {
+function perceptualRamp(gamut: Gamut, hue: number, chroma: number, anchor?: number, lightness = defaultLightness) {
   const lightnessAt = (level: number) => anchoredLightness(level, anchor ?? 500, lightness);
   const chromaAt = (level: number) => chroma * chromaFactor(level, anchor);
   const sample = chromaSampler(hue, gamut);
@@ -352,13 +358,15 @@ function perceptualRamp(gamut: Gamut, hue: number, chroma: number, anchor?: numb
   }
 
   return (level: number) => {
-    // An equal P3 step from pure black rounds back to black in 8-bit sRGB.
-    // Use the first representable neutral for that one neighbor.
-    if (gamut === "srgb" && level === 900 && anchor === 950 && lightness === 0) {
-      return new Color("#010101");
-    }
     const position = positions.get(level);
-    if (position !== undefined) return fitChroma(lightnessAt(position), chromaAt(position), hue, gamut);
+    if (position !== undefined) {
+      const fitted = fitChroma(lightnessAt(position), chromaAt(position), hue, gamut);
+      // A Fine step above a near-black base can still round to black in sRGB.
+      if (gamut === "srgb" && level === 900 && anchor === 950 && backgroundValue(fitted, gamut) === "#000") {
+        return new Color("#010101");
+      }
+      return fitted;
+    }
     if (level === 50 || level === 950) {
       const outer = outerPosition(level);
       return fitChroma(lightnessAt(outer), chromaAt(outer), hue, gamut);
@@ -376,7 +384,7 @@ function perceptualRamp(gamut: Gamut, hue: number, chroma: number, anchor?: numb
   };
 }
 
-function perceptualScale(hue: number, chroma: number, anchor?: number, lightness = midpoint) {
+function perceptualScale(hue: number, chroma: number, anchor?: number, lightness = defaultLightness) {
   const srgb = perceptualRamp("srgb", hue, chroma, anchor, lightness);
   const p3 = perceptualRamp("p3", hue, chroma, anchor, lightness);
   return (level: number) => formatSwatch(level, srgb(level), p3(level));
@@ -474,6 +482,7 @@ export function generatePalettes({
   hueAngle,
   chromaValue,
   startingColor,
+  lightness = startingColor?.lightness,
   scale = "standard",
   numSwatches,
   enabledHarmonyTypes = [],
@@ -483,6 +492,7 @@ export function generatePalettes({
   if (startingColor?.locked) {
     hueAngle = startingColor.hueAngle;
     chromaValue = startingColor.chromaValue;
+    lightness = startingColor.lightness;
   }
   if (numSwatches !== undefined &&
       (!Number.isInteger(numSwatches) || numSwatches < 2 || numSwatches > 1001)) {
@@ -494,9 +504,13 @@ export function generatePalettes({
   if (!Number.isFinite(chromaValue) || chromaValue < 0) {
     throw new RangeError("Chroma must be finite and nonnegative.");
   }
+  if (lightness !== undefined && (!Number.isFinite(lightness) || lightness < 0 || lightness > 1)) {
+    throw new RangeError("Lightness must be between 0 and 1.");
+  }
 
   // Explicit counts retain fixed lightness samples for the gamut comparison tool.
-  const levels = startingColor && numSwatches === undefined ? startingLevels(startingColor) : undefined;
+  const levels = lightness !== undefined && numSwatches === undefined
+    ? startingLevels({ hueAngle, chromaValue, lightness }) : undefined;
   const anchor = levels?.[scale];
   // Generate and validate the shared ramp once, then select the requested levels.
   const shared = spacing === "redistributed" && levels !== undefined && levels.standard === levels.fine;
@@ -517,14 +531,15 @@ export function generatePalettes({
 
     const hue = rotatedHue(hueAngle, angleOffset);
     const atLevel = numSwatches === undefined
-      ? perceptualScale(hue, chromaValue, anchor, startingColor?.lightness)
+      ? perceptualScale(hue, chromaValue, anchor, lightness)
       : undefined;
     let swatches = Array.from({ length: numSwatches ?? intervals - 1 }, (_, index) => {
       const i = first + index;
       const level = Math.round((i * 1000) / intervals);
       if (!atLevel) return makeSwatch(level, minLightness + (intervals - i) * step, chromaValue, hue);
       if (angleOffset === 0 && level === anchor && startingColor &&
-          hueAngle === startingColor.hueAngle && chromaValue === startingColor.chromaValue) {
+          hueAngle === startingColor.hueAngle && chromaValue === startingColor.chromaValue &&
+          lightness === startingColor.lightness) {
         // The source fits both gamuts. Skip gamut mapping at the sRGB boundary.
         const text = textColor(new Color(startingColor.hex));
         const oklch = new Color("oklch", [startingColor.lightness, chromaValue, hue]).toString({ precision: 12 });
@@ -548,7 +563,8 @@ export function generatePalettes({
     const label = active.map(({ type }) => type === "primary" ? "Primary" : names[type]).join(" / ");
     palettes.push({
       angleOffset,
-      ...(angleOffset === 0 && anchor !== undefined ? { startingLevel: anchor } : {}),
+      ...(angleOffset === 0 && anchor !== undefined ? { baseLevel: anchor } : {}),
+      ...(angleOffset === 0 && startingColor && anchor !== undefined ? { startingLevel: anchor } : {}),
       label: angleOffset ? label + " " + formatOffset(signedOffset(angleOffset)) : label,
       cssIdentifier: active[0].id,
       aliases: active.slice(1).map(({ id }) => id),

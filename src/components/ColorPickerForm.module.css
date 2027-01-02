@@ -11,8 +11,8 @@
 .control {
   display: grid;
   align-items: center;
-  grid-template-columns: 1fr auto;
-  row-gap: 11px;
+  grid-template-columns: 5rem minmax(0, 1fr) 66px;
+  gap: 14px;
 }
 .control label, .scale {
   font-size: .925rem;
@@ -99,6 +99,7 @@
 }
 .note svg { margin-top: 1px; }
 .number {
+  grid-column: 3;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -126,6 +127,7 @@
 .number span { position: absolute; pointer-events: none; }
 .number:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
 .control input[type="range"] {
+  grid-area: 1 / 2;
   appearance: none;
   display: block;
   min-width: 0;
@@ -133,7 +135,6 @@
   height: 30px;
   padding: 0;
   margin: 0;
-  grid-column: span 2;
   background-color: transparent;
   border-radius: 20px;
   cursor: pointer;
@@ -276,8 +277,7 @@ button.slice:focus-visible::before {
   .presets button { justify-content: flex-start; text-align: left; padding-inline: 12px; }
   .sliders { gap: 14px; }
   .control { grid-template-columns: 76px 1fr 59px; gap: 10px; }
-  .number { grid-column: 3; width: 100%; }
-  .control input[type="range"] { grid-area: 1 / 2; }
+  .number { width: 100%; }
   .control label, .scale { font-size: .88rem; }
 }
 @media (max-width: 460px), (min-width: 701px) and (max-width: 770px) {

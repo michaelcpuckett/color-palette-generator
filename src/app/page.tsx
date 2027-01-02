@@ -41,14 +41,18 @@ function About({ hue }: { hue: number }) {
   return (
     <div className={styles.about}>
       <p>
-        Paste a hex color or use the color picker to lock your brand color.
-        The triangle marks its exact shade in the Primary palette. You can
-        still choose harmonies and change the shade scale. Select the lock
-        to edit Hue and Chroma.
+        Set your base color with Hue, Chroma and Lightness. Lightness starts
+        at 54%. Moving it selects the closest shade in the Primary palette
+        and adjusts the lighter and darker shades around it.
+      </p>
+      <p>
+        Paste a hex color or use the color picker to lock all three sliders.
+        The triangle marks your brand color. Unlock to adjust it, then lock
+        again to keep the new hex. Clearing the hex resets Lightness to 54%.
       </p>
       <p>
         Standard gives you nine shades from 100 to 900. Fine adds a shade
-        between each pair, plus 50 and 950. The generator compares your brand
+        between each pair, plus 50 and 950. The generator compares your base
         color with every shade of the original Display P3 palette. It chooses
         the closest match in OKLab using both lightness and chroma. Switching
         scales can change which shade is closest.

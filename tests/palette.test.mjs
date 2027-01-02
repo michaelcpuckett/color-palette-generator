@@ -238,12 +238,43 @@ test("generated primary and harmony scales taper their chroma toward both ends",
   }
 });
 
-test("locking keeps every shade and harmony based on the brand hue and chroma", () => {
+test("manual Lightness fixes the base swatch and matches the wheel and CSS across both gamuts", () => {
+  for (const scale of ["standard", "fine"]) {
+    for (const lightness of [0, 0.001, 0.54, 0.776, 0.999, 1]) {
+      const palettes = generatePalettes({
+        hueAngle: 130, chromaValue: 0.33, lightness, scale, selectedAngles: { complementary: [180] },
+      });
+      const css = paletteCss(palettes);
+      const level = palettes[0].baseLevel;
+      assert.equal(palettes[0].startingLevel, undefined);
+      for (const palette of palettes) {
+        const base = palette.swatches.find(s => s.level === level);
+        const preview = previewSwatch(0.33, rotatedHue(130, palette.angleOffset), lightness);
+        assert.ok(Math.abs(new Color(base.p3.background).coords[0] - lightness) < 1e-10);
+        for (const gamut of ["srgb", "p3"]) {
+          assert.deepEqual(base[gamut], preview[gamut]);
+          assert.ok(css.includes(base[gamut].background));
+          let last = Infinity;
+          for (const swatch of palette.swatches) {
+            const l = new Color(swatch[gamut].background).to("oklab").coords[0];
+            assert.ok(l < last);
+            last = l;
+          }
+        }
+      }
+    }
+  }
+  for (const lightness of [-0.01, 1.01, NaN, Infinity]) {
+    assert.throws(() => generatePalettes({ hueAngle: 0, chromaValue: 0, lightness }), RangeError);
+  }
+});
+
+test("locking keeps every shade and harmony based on the brand hue, chroma and lightness", () => {
   const startingColor = parseStartingColor("#2563EB");
   for (const scale of ["standard", "fine"]) {
     const options = { startingColor, scale, selectedAngles: { complementary: [180] } };
     const original = generatePalettes({ ...options, hueAngle: startingColor.hueAngle, chromaValue: startingColor.chromaValue });
-    const edited = { ...options, hueAngle: 83, chromaValue: 0.18 };
+    const edited = { ...options, hueAngle: 83, chromaValue: 0.18, lightness: 0.76 };
     const locked = generatePalettes(edited);
     const free = generatePalettes({ ...edited, startingColor: { ...startingColor, locked: false } });
     assert.equal(locked[0].startingLevel, 500);

@@ -5,6 +5,53 @@ import {
   generatePalettes, harmonyOptions, harmonyPresets, paletteCss, parseStartingColor, presetState, toggleHarmony, togglePreset,
 } from "../src/palette.ts";
 
+test("Lightness uses percentages in links and selects the base on both scales", () => {
+  assert.equal(defaults.options.lightness, 0.54);
+  assert.deepEqual(parseConfiguration("#lightness=54"), defaults);
+  for (const value of ["", "NaN", "100.1", "-1", "abc"]) {
+    assert.deepEqual(parseConfiguration("#lightness=" + value), defaults);
+  }
+  for (const [lightness, percent, standard, fineLevel] of [[0, "0", 900, 950], [0.776, "77.6", 300, 250], [1, "100", 100, 50]]) {
+    const config = withOptions(defaults, { ...defaults.options, lightness });
+    assert.equal(configurationHash(config), "#lightness=" + percent);
+    const fine = withOptions(config, { ...config.options, scale: "fine" });
+    for (const [state, level] of [[config, standard], [fine, fineLevel]]) {
+      assert.equal(state.views[0].level, level);
+      assert.equal(generatePalettes(state.options)[0].baseLevel, level);
+      assert.deepEqual(parseConfiguration(configurationHash(state)), state);
+    }
+    assert.deepEqual(withOptions(config, defaults.options), defaults);
+  }
+});
+
+test("unlocking preserves full precision until a Lightness edit moves the base", () => {
+  const brand = parseConfiguration("#hex=8ace00&grid=0");
+  assert.deepEqual(parseConfiguration("#hex=8ace00&grid=0&lock=1&lightness=32.1"), brand);
+  assert.deepEqual(withOptions(brand, { ...brand.options, lightness: 0.321 }), brand);
+  const unlocked = withOptions(brand, {
+    ...brand.options, startingColor: { ...brand.options.startingColor, locked: false },
+  });
+  assert.equal(unlocked.options.lightness, parseStartingColor("8ace00").lightness);
+  assert.deepEqual(generatePalettes(unlocked.options), generatePalettes(brand.options));
+  assert.equal(configurationHash(unlocked), "#hex=8ace00&lock=0&grid=0");
+  assert.equal(unlocked.views[0].level, 300);
+  const edited = withOptions(unlocked, { ...unlocked.options, lightness: 0.321 });
+  assert.deepEqual(edited.views[0], { level: 700, grid: true, showText: true });
+  const hash = configurationHash(edited);
+  assert.equal(hash, "#hex=8ace00&lightness=32.1&lock=0&grid=0");
+  assert.deepEqual(parseConfiguration(hash), edited);
+  const [palette] = generatePalettes(edited.options);
+  const base = palette.swatches.find(s => s.level === palette.startingLevel);
+  assert.equal(base.level, 700);
+  assert.equal(base.srgb.background, "#243b00");
+  const locked = withOptions(edited, { ...edited.options, startingColor: parseStartingColor(base.srgb.background) });
+  assert.equal(configurationHash(locked), "#hex=243b00&grid=0");
+  assert.deepEqual(parseConfiguration(configurationHash(locked)), locked);
+  const cleared = withOptions(edited, { ...edited.options, startingColor: undefined });
+  assert.equal(cleared.options.lightness, 0.54);
+  assert.deepEqual(parseConfiguration(configurationHash(cleared)), cleared);
+});
+
 test("starting colors select the source shade and preserve display and harmony preferences", () => {
   const original = parseConfiguration("#angles=180&grid=0&text=180&shades=0:300,180:800&gamut=p3");
   const startingColor = parseStartingColor("abc");
@@ -199,7 +246,7 @@ test("switching scales keeps each inspector on an available shade", () => {
 test("a bookmark restores the same palettes, CSS and independent views", () => {
   const config = {
     options: {
-      hueAngle: 210, chromaValue: 0, scale: "fine",
+      hueAngle: 210, chromaValue: 0, lightness: 0.54, scale: "fine",
       selectedAngles: { analogous: [-60, 30], complementary: [180] },
     },
     views: {
@@ -221,7 +268,7 @@ test("all combinations of the eleven angles have stable, ordered bookmarks", () 
     const enabled = harmonyOptions.filter((_, i) => mask & (1 << i));
     const selectedAngles = enabled.reduceRight((state, { type, angle }) =>
       toggleHarmony(state, type, angle), {});
-    const options = { hueAngle: 360, chromaValue: 0.3, scale: "standard", selectedAngles };
+    const options = { hueAngle: 360, chromaValue: 0.3, lightness: 0.54, scale: "standard", selectedAngles };
     const hash = configurationHash({ options, views: {}, theme: "light" });
     const restored = parseConfiguration(hash);
     const expected = enabled.reduce((state, { type, angle }) => toggleHarmony(state, type, angle), {});
