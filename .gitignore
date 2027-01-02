@@ -41,3 +41,7 @@ next-env.d.ts
 
 
 .firebase
+
+# Regenerate the offline comparison with npm run lab
+/tools/palette-lab.html
+/tools/palette-lab-results.json

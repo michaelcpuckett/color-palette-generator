@@ -24,7 +24,8 @@ test("starting colors select the source shade and preserve display and harmony p
 
 test("the brand inspector follows the closest shade through scale changes and shared links", () => {
   for (const [hex, standard, fineLevel] of [
-    ["0cff99", 200, 200], ["101a29", 800, 800], ["8ace00", 300, 300], ["ffb435", 200, 250],
+    ["0cff99", 200, 200], ["101a29", 900, 850], ["8ace00", 300, 300], ["ffb435", 200, 250],
+    ["f8f8f8", 100, 50], ["040404", 900, 950], ["00ffff", 100, 150],
   ]) {
     const initial = parseConfiguration("#hex=" + hex);
     const fine = withOptions(initial, { ...initial.options, scale: "fine" });

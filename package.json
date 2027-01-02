@@ -7,6 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "evaluate": "node --experimental-strip-types tools/evaluate-palettes.mjs",
+    "lab": "node --experimental-strip-types tools/build-palette-lab.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
   "dependencies": {

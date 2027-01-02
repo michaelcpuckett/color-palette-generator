@@ -1,5 +1,26 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Palette evaluation
+
+Run `npm run evaluate` to measure the current generator on the fixed palette
+corpus. See the [baseline and design audit](docs/palette-audit.md) for the
+results, metric definitions and machine-readable output options.
+
+### Interactive comparison
+
+Run `npm run lab`, then open `tools/palette-lab.html` in a current browser.
+The file works offline. Start with a locked hex color or switch to hue and
+chroma. Select a shade to compare its values, expand the contrast matrix, or
+choose an example below the charts to see where an experiment gains or loses
+the most. The aggregate results use the same corpus as `npm run evaluate`.
+The baseline uses separate spacing on each side of the brand. Redistributed
+steps runs the app's default algorithm, including its per-gamut checks.
+
+The alternative studies remain isolated from the app. The build also writes
+`tools/palette-lab-results.json`. After editing only the HTML template, use
+`npm run lab -- --render` to reuse those measurements. Run the full command
+after changing the generator, sample set, measurements or experiments.
+
 ## Getting Started
 
 First, run the development server:

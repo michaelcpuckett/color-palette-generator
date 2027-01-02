@@ -49,14 +49,16 @@ function About({ hue }: { hue: number }) {
       <p>
         Standard gives you nine shades from 100 to 900. Fine adds a shade
         between each pair, plus 50 and 950. The generator compares your brand
-        color with shades 200 through 800 of the original Display P3 palette.
-        It chooses the closest match in OKLab, taking both lightness and
-        chroma into account. Colors close to white or black can sit at the ends.
+        color with every shade of the original Display P3 palette. It chooses
+        the closest match in OKLab using both lightness and chroma. Switching
+        scales can change which shade is closest.
       </p>
       <p>
         Your exact brand color takes the place of the matching shade in both
-        previews. The generator then spaces the lighter and darker shades
-        separately for sRGB and Display P3, tapering chroma toward both ends.
+        previews. The generator adjusts lighter and darker shades toward
+        a common step size. It checks the exported colors separately in
+        sRGB and Display P3 and keeps the more even spacing. When both scales
+        place your brand at the same level, their shared shades stay identical.
       </p>
       <p>
         Color preview switches between sRGB hex and Display P3 values expressed

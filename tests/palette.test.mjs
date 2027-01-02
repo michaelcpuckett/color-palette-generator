@@ -28,8 +28,9 @@ test("the source hex remains exact and harmonies share its lightness at the bran
   const examples = {
     // Expected levels on Standard and Fine respectively.
     "#ffb435": [200, 250], "#2563eb": [500, 500], "#1e3a8a": [700, 650], "#808080": [400, 450],
-    "#0cff99": [200, 200], "#ffff00": [200, 200], "#101a29": [800, 800], "#f8f8f8": [200, 200],
-    "#040404": [800, 800], "#ffffff": [100, 50], "#000000": [900, 950], "#010101": [900, 950],
+    "#0cff99": [200, 200], "#ffff00": [100, 100], "#101a29": [900, 850], "#f8f8f8": [100, 50],
+    "#040404": [900, 950], "#ffffff": [100, 50], "#000000": [900, 950], "#010101": [900, 950],
+    "#00ffff": [100, 150], "#182238": [800, 800],
     "#0000ff": [600, 550], "#ff00ff": [400, 400], "#8ace00": [300, 300],
   };
   for (const [hex, [standard, fine]] of Object.entries(examples)) {
@@ -67,7 +68,10 @@ test("the source hex remains exact and harmonies share its lightness at the bran
 });
 
 test("brand placement matches the closest natural P3 shade by OKLab distance", () => {
-  for (const hex of ["#8ace00", "#ffb435", "#ff00ff", "#00ff00", "#0000ff", "#1e3a8a"]) {
+  for (const hex of [
+    "#8ace00", "#ffb435", "#ff00ff", "#00ff00", "#0000ff", "#1e3a8a",
+    "#f8f8f8", "#f9f9f9", "#030303", "#040404", "#101a29", "#00ffff", "#ffff00",
+  ]) {
     const startingColor = parseStartingColor(hex);
     const { hueAngle, chromaValue } = startingColor;
     const brand = new Color(hex);
@@ -76,9 +80,7 @@ test("brand placement matches the closest natural P3 shade by OKLab distance", (
       const [natural] = generatePalettes(options);
       const [anchored] = generatePalettes({ ...options, startingColor });
       const distance = s => brand.deltaE(new Color(s.p3.background), "OK");
-      const [closest] = natural.swatches
-        .filter(s => s.level >= 200 && s.level <= 800)
-        .sort((a, b) => distance(a) - distance(b));
+      const [closest] = natural.swatches.toSorted((a, b) => distance(a) - distance(b));
       assert.equal(anchored.startingLevel, closest.level, hex + " " + scale);
       assert.equal(anchored.swatches.find(s => s.level === closest.level).srgb.background, hex);
     }
@@ -123,16 +125,50 @@ test("Fine half steps are perceptual midpoints of the shared pink shades", () =>
   }
 });
 
+test("Fine endpoints continue each side's spacing before redistribution", () => {
+  const examples = [
+    { hueAngle: 201, chromaValue: 0.33 }, { hueAngle: 109, chromaValue: 0.33 },
+    ...["#ffff00", "#0cff99", "#8ace00", "#101a29", "#00ffff"].map(hex => ({
+      hueAngle: 0, chromaValue: 0, startingColor: parseStartingColor(hex),
+    })),
+  ];
+  for (const options of examples) {
+    const [palette] = generatePalettes({ ...options, scale: "fine" }, "separate");
+    for (const gamut of ["srgb", "p3"]) {
+      const colors = palette.swatches.map(s => new Color(s[gamut].background));
+      const steps = colors.slice(1).map((color, i) => color.deltaEOK(colors[i]));
+      const tolerance = gamut === "srgb" ? 0.006 : 0.00001;
+      assert.ok(Math.abs(steps[0] - steps[1]) < tolerance);
+      assert.ok(Math.abs(steps.at(-1) - steps.at(-2)) < tolerance);
+    }
+  }
+});
+
+test("near-white and near-black brands avoid compressed steps across the old cutoffs", () => {
+  for (const hex of ["#f8f8f8", "#f9f9f9", "#030303", "#040404", "#000000", "#ffffff"]) {
+    const startingColor = parseStartingColor(hex);
+    for (const scale of ["standard", "fine"]) {
+      const [palette] = generatePalettes({ hueAngle: 0, chromaValue: 0, startingColor, scale });
+      const colors = palette.swatches.map(s => new Color(s.p3.background));
+      const steps = colors.slice(1).map((color, i) => color.deltaEOK(colors[i]));
+      assert.ok(Math.max(...steps) - Math.min(...steps) < 0.00001, hex + " " + scale);
+      if (hex === "#000000" && scale === "fine") {
+        assert.equal(palette.swatches.at(-2).srgb.background, "#010101");
+      }
+    }
+  }
+});
+
 test("brand green at 200 has similar OKLab spacing on both sides in both scales", () => {
   const startingColor = parseStartingColor("#0CFF99");
   for (const scale of ["standard", "fine"]) {
     const [primary] = generatePalettes({ hueAngle: 156, chromaValue: 0.213, startingColor, scale });
     const swatch = level => primary.swatches.find(s => s.level === level);
     assert.equal(primary.startingLevel, 200);
-    assert.equal(swatch(100).srgb.background, "#a7ffc8");
+    assert.equal(swatch(100).srgb.background, "#a1ffc4");
     assert.equal(swatch(200).srgb.background, "#0cff99");
-    assert.equal(swatch(300).srgb.background, "#00da82");
-    assert.equal(swatch(900).srgb.background, "#0b1911");
+    assert.equal(swatch(300).srgb.background, "#03da81");
+    assert.equal(swatch(900).srgb.background, "#0b170f");
     const brand = new Color(startingColor.hex);
     const distance = level => brand.deltaE(new Color(swatch(level).srgb.background), "OK");
     const step = scale === "standard" ? 100 : 50;
@@ -141,8 +177,44 @@ test("brand green at 200 has similar OKLab spacing on both sides in both scales"
   }
 });
 
+test("redistribution preserves shared shades, exact brands, previews and CSS", () => {
+  const startingColor = parseStartingColor("#8ace00");
+  const options = { startingColor, hueAngle: 0, chromaValue: 0, selectedAngles: { complementary: [180] } };
+  const standard = generatePalettes(options);
+  const fine = generatePalettes({ ...options, scale: "fine" });
+  assert.equal(standard[0].startingLevel, 300);
+  assert.equal(fine[0].startingLevel, 300);
+  assert.deepEqual(standard[0].swatches.map(s => s.srgb.background), [
+    "#d6e4c8", "#b0da82", "#8ace00", "#72ab00", "#5a8901", "#446801", "#2e4900", "#1d2d07", "#0f130a",
+  ]);
+  const css = paletteCss(standard);
+  for (const [i, palette] of standard.entries()) {
+    assert.deepEqual(fine[i].swatches.filter(s => s.level % 100 === 0), palette.swatches);
+    for (const swatch of palette.swatches) {
+      for (const { background, text } of [swatch.srgb, swatch.p3]) {
+        const key = "--" + palette.cssIdentifier + "-" + swatch.level;
+        assert.ok(css.includes(key + ": " + background + ";"));
+        assert.ok(css.includes(key + "-foreground: " + text + ";"));
+        assert.ok(new Color(background).contrastWCAG21(text) >= 4.5);
+      }
+    }
+  }
+  const preview = previewSwatch(startingColor.chromaValue, rotatedHue(startingColor.hueAngle, 180), startingColor.lightness);
+  const opposite = standard[1].swatches.find(s => s.level === 300);
+  for (const gamut of ["srgb", "p3"]) assert.deepEqual(opposite[gamut], preview[gamut]);
+});
+
+test("the spacing decision includes rounding and is independent for each gamut", () => {
+  const startingColor = parseStartingColor("#ffb435");
+  const options = { startingColor, hueAngle: 0, chromaValue: 0, scale: "fine" };
+  const [original] = generatePalettes(options, "separate");
+  const [adjusted] = generatePalettes(options);
+  assert.deepEqual(adjusted.swatches.map(s => s.srgb), original.swatches.map(s => s.srgb));
+  assert.notDeepEqual(adjusted.swatches.map(s => s.p3), original.swatches.map(s => s.p3));
+});
+
 test("a dark brand at 800 keeps more chroma in its 900 neighbor than in the distant 100", () => {
-  const startingColor = parseStartingColor("#101a29");
+  const startingColor = parseStartingColor("#182238");
   const [primary] = generatePalettes({ hueAngle: 0, chromaValue: 0, startingColor });
   const chroma = level => Number(new Color(primary.swatches.find(s => s.level === level).p3.background).coords[1]);
   assert.equal(primary.startingLevel, 800);

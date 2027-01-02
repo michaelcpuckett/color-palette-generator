@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palette studies</title>
+<!-- Color.js
+/* LICENSE */
+-->
+<script type="importmap">/* IMPORTS */</script>
+<script type="application/json" id="results">/* RESULTS */</script>
+<style>
+:root{color-scheme:dark;--ink:#f4f5f0;--dim:#b7bdb5;--edge:#3c403d;--lime:#c4f587;--surface:#212421;--mono:ui-monospace,Consolas,monospace;font:16px/1.45 system-ui,sans-serif;background:#151715;color:var(--ink)}
+*{box-sizing:border-box}
+body{max-width:1240px;margin:auto;padding:36px 4vw 80px}
+header,.line,.controls,.legend,.options,.tags{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.line{justify-content:space-between}
+header{margin-bottom:26px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(26px,3vw,36px);letter-spacing:-.04em}
+h2{font-size:21px;letter-spacing:-.02em}
+h3{font-size:16px}
+p,small,label,.legend{font-size:14px;color:var(--dim)}
+label{display:grid;gap:6px}
+select,input,button{font:inherit;color:var(--ink);background:#2e312f;border:1px solid #484c49;border-radius:7px;padding:9px 12px;min-height:40px}
+button,select{cursor:pointer}
+button:hover,select:hover{border-color:var(--lime)}
+input{width:106px;font-family:var(--mono)}
+#generated input{width:90px}
+input[type=color]{width:42px;padding:2px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid white;outline-offset:3px}
+.controls{padding:18px 20px;background:var(--surface);border:1px solid var(--edge);border-radius:12px;align-items:end}
+.options{gap:7px;align-items:end}
+#study{flex:1;min-width:165px}
+#explain{flex-basis:100%}
+[hidden]{display:none!important}
+section{margin-top:30px}
+mark{background:none;color:var(--lime)}
+.legend{gap:20px}
+.legend span:before,.series:before{content:"";display:inline-block;width:21px;height:3px;vertical-align:middle;margin-right:8px;background:var(--lime)}
+.legend span:first-child:before,.series.first:before{background:repeating-linear-gradient(90deg,#c4cbc7 0 6px,transparent 6px 8px)}
+.line{margin:0 0 12px}
+.stats,output,.id,td{font:14px var(--mono);color:var(--dim)}
+.strip{display:grid;gap:3px;margin:10px 0}
+.swatch{background:none;border:0;padding:0;min-width:0;font:13px var(--mono);color:var(--dim)}
+.swatch b{display:grid;place-items:center;height:clamp(68px,7vw,108px);margin-bottom:8px;border-radius:6px;font:650 17px system-ui;box-shadow:inset 0 0 0 1px #cccccc15}
+.swatch:hover b,.swatch[aria-pressed=true] b{outline:2px solid var(--ink);outline-offset:-4px}
+.swatch.anchor{color:var(--lime);font-weight:bold}
+.swatch.anchor:after{content:"◆";display:block;font-size:10px;line-height:0;position:relative;top:9px}
+.swatch{align-self:start}
+output{display:block;margin-top:17px;line-height:1.6}
+#inspector{padding:12px 15px;border-radius:8px;background:var(--surface);display:grid;gap:4px}
+#inspector b{color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+figure{margin:0;background:var(--surface);border-radius:12px;padding:14px 18px 9px}
+svg{display:block;width:100%;overflow:visible}
+svg text{fill:var(--dim);font:13px var(--mono)}
+hr{margin:30px 0;border:0;border-top:1px solid var(--edge)}
+.matrix{display:grid;gap:3px;min-width:460px;align-items:center;text-align:center;font:13px var(--mono)}
+.matrix span,.matrix b{padding:6px 0;border-radius:3px;white-space:nowrap}
+.matrix span{color:var(--dim)}
+.matrix b{font-weight:500}
+.scroll{overflow-x:auto}
+details{border-top:1px solid var(--edge);padding-top:16px;margin-top:24px}
+summary{cursor:pointer;font-weight:600;font-size:18px}
+details p{margin:10px 0 14px}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px;text-align:right}
+td,th{padding:12px 8px;border-bottom:1px solid var(--edge)}
+th:first-child{text-align:left;padding-left:0}
+thead{color:var(--dim)}
+th{font-weight:500}
+td{color:var(--ink)}
+.tags{margin:15px 0 10px;gap:8px}
+.tags span{min-width:170px;font-size:14px;color:var(--dim)}
+.tags button{font:14px var(--mono);min-height:34px;padding:6px 10px}
+#message,#warning{color:#ffcf8c}
+#diagnostics{margin-top:18px}
+@media(max-width:840px){.grid{grid-template-columns:1fr}figure svg{max-height:210px}.strip{min-width:calc(var(--n)*36px)}.pair{overflow:auto;padding-bottom:8px}.controls{padding:12px}.stats{font-size:13px}body{padding:20px 14px 48px}.swatch b{font-size:14px}.line{gap:5px}}
+</style>
+<body>
+<header><div class="options"><svg viewBox="0 0 42 36" style="width:42px" aria-hidden="true"><path fill="#75ab2e" d="M0 9h11v27H0z"/><path fill="#b5e675" d="M15 0h11v36H15z"/><path fill="#deefc5" d="M30 16h11v20H30z"/></svg><h1>Palette studies</h1></div><div class="legend"><span>Baseline</span><span>Experiment</span></div></header>
+<div class="controls">
+<label>Source<select id="type"><option value="brand">Brand color</option><option value="generated">Hue &amp; chroma</option></select></label>
+<div class="options" id="brand"><input aria-label="Pick a color" type="color" id="picker" value="#8ace00"><label>Hex<input id="hex" spellcheck="false" value="#8ACE00" maxlength="7"></label></div>
+<div class="options" id="generated" hidden><label>Hue<input type="number" min="0" max="360" value="195" id="hue" required></label><label>Chroma<input type="number" min="0" max="0.33" step="0.001" value="0.175" id="chroma" required></label></div>
+<label id="study">Experiment<select id="variant"></select></label>
+<label>Scale<select id="scale"><option value="standard">Standard</option><option value="fine">Fine</option></select></label>
+<label>Preview<select id="gamut"><option value="srgb">sRGB</option><option value="p3">Display P3</option></select></label>
+<p id="explain"></p><p id="message" role="alert" hidden></p>
+</div>
+<section id="comparison">
+<div class="pair" id="pair"></div>
+<output id="inspector" aria-live="polite"></output>
+<p id="warning"></p>
+</section>
+<section class="grid" id="plots"></section>
+<details id="contrast">
+<summary>Contrast between shades</summary>
+<p>Each cell shows the contrast ratio between two shades. Green marks ratios of 4.5 or higher and amber marks 3 to 4.49. The diagonal compares a shade to itself.</p>
+<label style="width:max-content">Matrix<select id="which"><option>Baseline</option><option selected>Experiment</option></select></label>
+<div class="scroll" id="matrix"></div>
+</details>
+<hr>
+<section id="summary">
+<div class="line"><h2>Across the sample</h2><span class="id" id="size"></span></div>
+<p id="scope"></p>
+<div class="scroll"><table><thead><tr><th>Measure</th><th>Baseline median</th><th>Experiment median</th><th>Lower</th><th>Higher</th><th>Unchanged</th></tr></thead><tbody id="metrics"></tbody></table></div>
+<div id="diagnostics"></div>
+<p id="checks"></p>
+<details><summary>How to read the study</summary>
+<p>The baseline spaces each side independently. Redistributed steps shows the current app. The comparison keeps the brand at its original shade number. Each experiment starts with the selected preview’s exported colors, changes one part of the scale, then fits the new shades to the same gamut at the source hue. The current generator supplies the foreground text. The controls above change the example. The table covers the full sample for the selected experiment, source type, scale and gamut.</p>
+<p>Spacing variation divides the standard deviation of adjacent OKLab distances by their mean. Lower values indicate more even steps. Chroma bend is the largest absolute change between two consecutive chroma increments. Lower values mean smoother changes but can also indicate a muted peak. Lightness span is the difference between first and last lightness. End contrast compares the first and last colors. Each is a separate trade-off.</p>
+<p>Sampled inputs include 1,103 locked colors from RGB grids, grays and project examples, plus 3,241 generated settings covering all integer hues at nine chroma values and one neutral. The sample emphasizes edge cases. It does not estimate user preferences. Counts treat differences up to 10⁻⁸ as unchanged.</p>
+</details>
+</section>
+<script type="module">
+import {generatePalettes,parseStartingColor} from "palette";
+import {variants,experiment,inspect} from "experiments";
+const $ = id => document.getElementById(id);
+const results = JSON.parse($("results").textContent);
+const value = id => $(id).value;
+const percent = n => (n*100).toFixed(2)+"%";
+const ratio = n => n.toFixed(2)+"∶1";
+const decimal = n => n.toFixed(4);
+for(const [key,item] of Object.entries(variants)) $("variant").add(new Option(item.name,key));
+let views, palette, selected;
+function select(i){
+  selected=i;
+  const {level}=palette.swatches[i];
+  for(const b of $("pair").querySelectorAll("button")) b.setAttribute("aria-pressed",b.dataset.i==i);
+  $("inspector").innerHTML=views.map(({coords,shades,ratios},j)=>{
+    const [l,c,h]=coords[i];
+    return `<div><b>${j?"Experiment":"Baseline"} · ${level}</b> &nbsp; ${shades[i].background} &nbsp; L ${percent(l)} · C ${decimal(c)} · h ${isFinite(h)?h.toFixed(1)+"°":"—"} · text ${ratio(ratios[i])}</div>`;
+  }).join("");
+}
+function strip({shades,steps,span,colors},j){
+  const mean=steps.reduce((a,b)=>a+b,0)/steps.length;
+  const cv=Math.sqrt(steps.reduce((a,b)=>a+(b-mean)**2,0)/steps.length)/mean;
+  return `<div class="line"><h3 class="series ${j?'':'first'}">${j?variants[value("variant")].name:"Baseline"}</h3>
+    <span class="stats">Variation ${percent(cv)} · End contrast ${ratio(colors[0].contrastWCAG21(colors.at(-1)))}</span></div>
+    <div class="strip" style="--n:${shades.length};grid-template-columns:repeat(var(--n),1fr)">${shades.map(({background,text},i)=>{
+      const {level}=palette.swatches[i];
+      const anchor=level===palette.startingLevel;
+      return `<button data-i="${i}" class="swatch ${anchor?"anchor":""}" aria-label="${j?"Experiment":"Baseline"} ${level}${anchor?", brand":""}, ${background}"><b style="background:${background};color:${text}">Aa</b>${level}</button>`;
+    }).join("")}</div>`;
+}
+function chart(title,series,max,format){
+  const x=i=>42+i*278/(series[0].length-1);
+  const y=v=>126-110*v/max;
+  const lines=series.map((values,j)=>`<polyline fill="none" stroke="${j?"#c4f587":"#c4cbc7"}" stroke-width="${j?2.3:4}" stroke-dasharray="${j?"none":"5 4"}" points="${values.map((v,i)=>x(i)+","+y(v)).join(" ")}"/>${values.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="2.6" fill="${j?"#c4f587":"#c4cbc7"}"><title>${j?"Experiment":"Baseline"} · ${palette.swatches[i].level} · ${v.toFixed(5)}</title></circle>`).join("")}`);
+  const step=series[0].length!==palette.swatches.length;
+  const labels=step?["First","Last"]:[palette.swatches[0].level,palette.swatches.at(-1).level];
+  return `<figure><figcaption>${title}</figcaption><svg viewBox="0 0 334 158" role="img" aria-label="${title}">${[0,max/2,max].map(v=>`<path stroke="#454945" d="M42 ${y(v)}h278"/><text text-anchor="end" x="36" y="${y(v)+4}">${format(v)}</text>`).join("")}${lines.join("")}<text x="42" y="149">${labels[0]}</text><text text-anchor="end" x="320" y="149">${labels[1]}</text></svg></figure>`;
+}
+function plots(){
+  $("plots").innerHTML=chart("Lightness",views.map(v=>v.coords.map(c=>c[0])),1,v=>Math.round(v*100)+"%")
+    +chart("Chroma",views.map(v=>v.coords.map(c=>c[1])),Math.max(.04,Math.ceil(Math.max(...views.flatMap(v=>v.coords.map(c=>c[1])))*25)/25),v=>v.toFixed(2))
+    +chart("Adjacent distance · ΔE",views.map(v=>v.steps),Math.ceil(Math.max(...views.flatMap(v=>v.steps))*50)/50,v=>v.toFixed(2));
+}
+function matrix(){
+  const {colors}=views[$("which").selectedIndex];
+  const label=i=>`<span>${palette.swatches[i].level}</span>`;
+  $("matrix").innerHTML=`<div class="matrix" style="min-width:${(colors.length+1)*46}px;grid-template-columns:repeat(${colors.length+1},1fr)"><span></span>${colors.map((_,i)=>label(i)).join("")}
+    ${colors.map((a,i)=>label(i)+colors.map((b,j)=>{
+      const r=a.contrastWCAG21(b);
+      const bg=r>=4.5?"#325736":r>=3?"#604921":"#2a2c2b";
+      return `<b style="background:${bg}" title="${palette.swatches[i].level} / ${palette.swatches[j].level} · ${r.toFixed(4)}">${r.toFixed(2)}</b>`;
+    }).join("")).join("")}</div>`;
+}
+function groupSummary(){
+  const group=results[["variant","type","scale","gamut"].map(value).join("/")];
+  const {count,scores,failures,worst}=group;
+  $("size").textContent=count.toLocaleString("en-US")+" "+(value("type")==="brand"?"brand colors":"generated palettes");
+  $("scope").textContent=[variants[value("variant")].name,$("scale").selectedOptions[0].text,$("gamut").selectedOptions[0].text].join(" · ");
+  const metrics=[["Spacing variation","spacing",percent],["Chroma bend","bend",decimal],["Lightness span","range",percent],["Lightest shade","light",percent],["End contrast","contrast",ratio]];
+  $("metrics").innerHTML=metrics.map(([name,key,fmt])=>{
+    const {median,up,down}=scores[key];
+    return `<tr><th>${name}</th><td>${fmt(median[0])}</td><td>${fmt(median[1])}</td><td>${down}</td><td>${up}</td><td>${count-up-down}</td></tr>`;
+  }).join("");
+  const tags=(name,ids)=>ids.length?`<div class="tags"><span>${name}</span>${ids.map(id=>`<button data-id="${id}">${id.toUpperCase()}</button>`).join("")}</div>`:"";
+  $("diagnostics").innerHTML=tags("More even spacing",scores.spacing.decrease.map(r=>r.id))
+    +tags("Less even spacing",scores.spacing.increase.map(r=>r.id))
+    +tags("Most uneven results",worst)
+    +tags("Largest contrast loss",scores.contrast.decrease.map(r=>r.id))
+    +tags("Failed checks",failures.slice(0,5));
+  $("checks").textContent=`${count-failures.length} of ${count} experimental palettes passed all applicable checks for brand fidelity, ordering, distinct shades, gamut and text contrast.`;
+}
+function render(reset=false){
+  const brand=value("type")==="brand";
+  $("brand").hidden=!brand;
+  $("generated").hidden=brand;
+  for (const option of $("variant").options) option.disabled=!brand&&["balance","redistribute"].includes(option.value);
+  if($("variant").selectedOptions[0].disabled) $("variant").value="smooth";
+  const variant=value("variant"), scale=value("scale"), gamut=value("gamut");
+  const startingColor=brand?parseStartingColor(value("hex")):undefined;
+  const valid=brand?startingColor:$("hue").validity.valid&&$("chroma").validity.valid;
+  $("message").hidden=!!valid;
+  $("message").textContent=valid?"":brand?"Enter a three- or six-digit hex color.":"Use a whole hue from 0 to 360 and chroma from 0 to 0.33 in steps of 0.001.";
+  for(const id of ["comparison","plots","contrast","summary"]) $(id).hidden=!valid;
+  $("explain").textContent=variants[variant].description;
+  if(!valid)return;
+  if(brand)$("picker").value=startingColor.hex;
+  const hueAngle=startingColor?.hueAngle??Number(value("hue"));
+  const chromaValue=startingColor?.chromaValue??Number(value("chroma"));
+  const options={startingColor,hueAngle,chromaValue,scale};
+  [palette]=generatePalettes(options,"separate");
+  const first=inspect(palette,gamut);
+  const next=experiment(palette,gamut,options,variant,first);
+  views=[first,inspect(next,gamut)];
+  if(variant==="redistribute"&&views[0].shades.every((s,i)=>s.background===views[1].shades[i].background))$("explain").textContent+=" This example uses the baseline colors.";
+  if(next===palette)$("explain").textContent+=" This color is at the end of the scale, so there is only one side.";
+  if(variant==="lift"&&palette.startingLevel===palette.swatches[0].level)$("explain").textContent+=" There are no tints above this brand.";
+  $("pair").innerHTML=views.map(strip).join('<div style="height:18px"></div>');
+  $("warning").textContent=gamut==="p3"&&!matchMedia("(color-gamut: p3)").matches?"This screen may approximate Display P3. The measurements use the full P3 values.":"";
+  if(reset||selected===undefined)selected=palette.swatches.findIndex(s=>s.level===(palette.startingLevel??500));
+  select(selected);
+  plots();
+  matrix();
+  groupSummary();
+}
+$("pair").onclick=e=>{const b=e.target.closest("button");if(b)select(Number(b.dataset.i))};
+$("diagnostics").onclick=e=>{
+  const id=e.target.dataset.id;
+  if(!id)return;
+  if(id.startsWith("#"))$("hex").value=id.toUpperCase();
+  else [$("hue").value,$("chroma").value]=id.slice(1).split("/c");
+  render(true);
+  $("type").focus({preventScroll:true});
+  window.scrollTo(0,0);
+};
+$("picker").oninput=()=>{$("hex").value=value("picker").toUpperCase();render(true)};
+for(const id of ["type","hex","hue","chroma","variant","scale","gamut"]){
+  $(id).oninput=()=>render(!["variant","gamut"].includes(id));
+}
+$("which").onchange=matrix;
+render(true);
+</script>
+</body>
+</html>

@@ -157,27 +157,31 @@ export function parseStartingColor(input: string): StartingColor | undefined {
   };
 }
 
-export function startingLevel(color: StartingColor, scale: ShadeScale) {
-  const step = shadeSteps[scale];
-  // Beyond the ramp there is no room for a lighter tint or a darker shade.
-  if (color.lightness >= maxLightness) return step;
-  if (color.lightness <= minLightness) return 1000 - step;
-
+function startingLevels(color: StartingColor) {
   // Match the unanchored P3 ramp before rounding so the preview gamut never
-  // moves the brand. Leave room for lighter and darker shades on both scales.
+  // moves the brand. Include every shade available on the chosen scale.
   const natural = perceptualRamp("p3", color.hueAngle, color.chromaValue);
-  let closest = 200;
-  let bestDistance = Infinity;
-  for (let level = 200; level <= 800; level += step) {
+  const closest = { standard: 100, fine: 50 };
+  let bestStandard = Infinity;
+  let bestFine = Infinity;
+  for (let level = shadeSteps.fine; level < 1000; level += shadeSteps.fine) {
     const [lightness, chroma] = natural(level).coords;
     // All candidates share the brand hue, so OKLab ΔE reduces to two axes.
     const distance = Math.hypot(lightness - color.lightness, chroma - color.chromaValue);
-    if (distance < bestDistance) {
-      closest = level;
-      bestDistance = distance;
+    if (distance < bestFine) {
+      closest.fine = level;
+      bestFine = distance;
+    }
+    if (level % shadeSteps.standard === 0 && distance < bestStandard) {
+      closest.standard = level;
+      bestStandard = distance;
     }
   }
   return closest;
+}
+
+export function startingLevel(color: StartingColor, scale: ShadeScale) {
+  return startingLevels(color)[scale];
 }
 
 // Interpolate each side separately so the source shade keeps its exact lightness.
@@ -187,16 +191,12 @@ function anchoredLightness(level: number, anchor: number, lightness: number) {
   // so the extra shades do not all round to the same hex as the brand.
   const lightEnd = Math.max(maxLightness, (1 + lightness) / 2);
   const darkEnd = Math.min(minLightness, lightness / 2);
-  if (level < anchor) {
-    // Leave enough space above pure black for a visible first step on Fine.
-    const start = Math.max(lightness, minLightness / 2);
-    return start + (lightEnd - start) * (anchor - level) / anchor;
-  }
+  if (level < anchor) return lightness + (lightEnd - lightness) * (anchor - level) / anchor;
   return lightness + (darkEnd - lightness) * (level - anchor) / (1000 - anchor);
 }
 
-// Keep the middle shades and the brand at full chroma. Give each taper at
-// least two Standard steps so a brand at 200 or 800 still has a close neighbor.
+// Keep the middle shades and the brand at full chroma. Near either end,
+// continue the taper beyond the scale to keep the neighboring shades close.
 function chromaFactor(level: number, anchor = 500) {
   const firstFull = Math.min(400, anchor);
   const lastFull = Math.max(600, anchor);
@@ -239,17 +239,18 @@ function fitChroma(
   gamut: "srgb" | "p3"
 ): Color {
   const color = new Color("oklch", [lightness, chroma, hue]);
-  color.coords[1] = limitChroma(chroma, candidate => {
+  color.coords[1] = upperBound(chroma, candidate => {
     color.coords[1] = candidate;
     return color.inGamut(gamut, { epsilon: 0 });
   });
   return color;
 }
 
-function limitChroma(chroma: number, fits: (candidate: number) => boolean) {
-  if (fits(chroma)) return chroma;
+// Largest value in [0, maximum] that stays within the given limit.
+function upperBound(maximum: number, fits: (candidate: number) => boolean) {
+  if (fits(maximum)) return maximum;
   let low = 0;
-  let high = chroma;
+  let high = maximum;
   while (high - low > 1e-8) {
     const mid = (low + high) / 2;
     if (fits(mid)) low = mid;
@@ -269,7 +270,7 @@ function chromaSampler(hue: number, gamut: Gamut) {
   const cubic = rgb(0, 1);
   const quadratic = plus.map((v, i) => (v + minus[i]) / 2 - 1);
   const linear = plus.map((v, i) => (v - minus[i]) / 2 - cubic[i]);
-  return (l: number, requested: number) => limitChroma(requested, c => {
+  return (l: number, requested: number) => upperBound(requested, c => {
     for (let i = 0; i < 3; i++) {
       const channel = l ** 3 + c * (linear[i] * l * l + c * (quadratic[i] * l + c * cubic[i]));
       if (channel < 0 || channel > 1) return false;
@@ -322,17 +323,46 @@ function perceptualRamp(gamut: Gamut, hue: number, chroma: number, anchor?: numb
     points.forEach((position, i) => positions.set(from + i * step, position));
   }
 
-  // Keep 100 and 900 fixed even when Fine puts the brand at 50 or 950.
-  // Otherwise the last two dark shades can both round to black in sRGB.
-  if (anchor === undefined || anchor <= 100 || anchor >= 900) space(100, 900);
+  // Include a brand at 50 or 950 in the spacing calculation itself.
+  if (anchor === undefined) space(100, 900);
+  else if (anchor <= 100) space(anchor, 900);
+  else if (anchor >= 900) space(100, anchor);
   else {
     space(100, anchor);
     space(anchor, 900);
   }
 
+  // Extend the nearest interval by one Fine step along the same gamut-fitted
+  // path. Only the outer swatch moves, preserving every shared Standard shade.
+  function outerPosition(level: number) {
+    const edge = level === 50 ? 100 : 900;
+    const direction = level - edge;
+    const l = lightnessAt(edge);
+    const c = sample(l, chromaAt(edge));
+    const distance = (position: number) => {
+      const nextL = lightnessAt(position);
+      return Math.hypot(nextL - l, sample(nextL, chromaAt(position)) - c);
+    };
+    const neighbor = positions.get(edge - direction);
+    const target = neighbor !== undefined
+      ? distance(neighbor)
+      : distance(positions.get(edge - 2 * direction)!) / 2;
+    const steps = upperBound(2, n => distance(edge + direction * n) <= target);
+    return edge + direction * steps;
+  }
+
   return (level: number) => {
+    // An equal P3 step from pure black rounds back to black in 8-bit sRGB.
+    // Use the first representable neutral for that one neighbor.
+    if (gamut === "srgb" && level === 900 && anchor === 950 && lightness === 0) {
+      return new Color("#010101");
+    }
     const position = positions.get(level);
     if (position !== undefined) return fitChroma(lightnessAt(position), chromaAt(position), hue, gamut);
+    if (level === 50 || level === 950) {
+      const outer = outerPosition(level);
+      return fitChroma(lightnessAt(outer), chromaAt(outer), hue, gamut);
+    }
 
     // Fine inserts OKLab midpoints without shifting the Standard colors.
     const left = positions.get(level - 50);
@@ -363,9 +393,15 @@ export function makeSwatch(
   return formatSwatch(level, srgb, p3);
 }
 
+function backgroundValue(color: Color, gamut: Gamut) {
+  return gamut === "srgb"
+    ? color.to("srgb").toString({ format: "hex" })
+    : color.toString({ precision: 12 });
+}
+
 function formatSwatch(level: number, srgb: Color, p3: Color): Swatch {
-  const oklch = p3.toString({ precision: 12 });
-  const hex = srgb.to("srgb").toString({ format: "hex" });
+  const oklch = backgroundValue(p3, "p3");
+  const hex = backgroundValue(srgb, "srgb");
 
   // Measure the actual exported colors, including rounding to 8-bit sRGB.
   return {
@@ -373,6 +409,65 @@ function formatSwatch(level: number, srgb: Color, p3: Color): Swatch {
     srgb: { background: hex, text: textColor(new Color(hex)) },
     p3: { background: oklch, text: textColor(new Color(oklch)) },
   };
+}
+
+function stepDistances(colors: Color[]) {
+  return colors.slice(1).map((color, i) => color.deltaEOK(colors[i]));
+}
+
+function mean(values: number[]) {
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+function spacingVariation(steps: number[]) {
+  const average = mean(steps);
+  return Math.sqrt(mean(steps.map(step => (step - average) ** 2))) / average;
+}
+
+// Scale both sides about the fixed brand toward one mean OKLab distance.
+// Work from the actual output so the decision includes 8-bit rounding.
+function redistributeSteps(swatches: Swatch[], anchor: number, hue: number, gamut: Gamut, shared: boolean) {
+  const center = swatches.findIndex(s => s.level === anchor);
+  const end = swatches.length - 1;
+  if (center <= 0 || center === end) return swatches;
+
+  const colors = swatches.map(s => new Color(s[gamut].background));
+  const coords = colors.map(c => c.to("oklch").coords);
+  // If both scales chose this anchor, use the Standard intervals for the
+  // target and apply the same factors to the extra Fine swatches.
+  const standard = (_: Color, i: number) => swatches[i].level % shadeSteps.standard === 0;
+  const steps = stepDistances(shared ? colors.filter(standard) : colors);
+  const split = shared ? anchor / shadeSteps.standard - 1 : center;
+  if (split === 0 || split === steps.length) return swatches;
+  const target = mean(steps);
+  const [baseL, baseC] = coords[center];
+  // Limit each side as a whole so clipping at white or black cannot collapse
+  // several neighboring shades to the same lightness.
+  const lighter = Math.min(target / mean(steps.slice(0, split)), (1 - baseL) / (coords[0][0] - baseL));
+  const darker = Math.min(target / mean(steps.slice(split)), baseL / (baseL - coords[end][0]));
+  const backgrounds = swatches.map((swatch, i) => {
+    if (i === center) return swatch[gamut].background;
+    const factor = i < center ? lighter : darker;
+    const [l, c] = coords[i];
+    const lightness = Math.max(0, Math.min(1, baseL + (l - baseL) * factor));
+    const chroma = Math.max(0, baseC + (c - baseC) * factor);
+    return backgroundValue(fitChroma(lightness, chroma, hue, gamut), gamut);
+  });
+
+  const candidate = backgrounds.map(value => new Color(value));
+  const lightness = candidate.map(c => c.to("oklab").coords[0]);
+  if (lightness.some((l, i) => i > 0 && l >= lightness[i - 1])) return swatches;
+  const next = stepDistances(shared ? candidate.filter(standard) : candidate);
+  if (spacingVariation(next) >= spacingVariation(steps)) return swatches;
+  if (shared && spacingVariation(stepDistances(candidate)) > spacingVariation(stepDistances(colors))) {
+    return swatches;
+  }
+
+  return swatches.map((swatch, i) => {
+    const background = backgrounds[i];
+    if (background === swatch[gamut].background) return swatch;
+    return { ...swatch, [gamut]: { background, text: textColor(candidate[i]) } };
+  });
 }
 
 export function generatePalettes({
@@ -383,7 +478,7 @@ export function generatePalettes({
   numSwatches,
   enabledHarmonyTypes = [],
   selectedAngles = {},
-}: PaletteOptions): ISwatchPalette[] {
+}: PaletteOptions, spacing: "redistributed" | "separate" = "redistributed"): ISwatchPalette[] {
   // A locked brand determines the entire scale and every harmony.
   if (startingColor?.locked) {
     hueAngle = startingColor.hueAngle;
@@ -401,10 +496,13 @@ export function generatePalettes({
   }
 
   // Explicit counts retain fixed lightness samples for the gamut comparison tool.
-  const intervals = numSwatches === undefined ? 1000 / shadeSteps[scale] : numSwatches - 1;
+  const levels = startingColor && numSwatches === undefined ? startingLevels(startingColor) : undefined;
+  const anchor = levels?.[scale];
+  // Generate and validate the shared ramp once, then select the requested levels.
+  const shared = spacing === "redistributed" && levels !== undefined && levels.standard === levels.fine;
+  const intervals = numSwatches === undefined ? 1000 / shadeSteps[shared ? "fine" : scale] : numSwatches - 1;
   const first = numSwatches === undefined ? 1 : 0;
   const step = (maxLightness - minLightness) / intervals;
-  const anchor = startingColor && numSwatches === undefined ? startingLevel(startingColor, scale) : undefined;
   const palettes: ISwatchPalette[] = [];
 
   for (const [offset, roles] of Object.entries(harmonies)) {
@@ -421,7 +519,7 @@ export function generatePalettes({
     const atLevel = numSwatches === undefined
       ? perceptualScale(hue, chromaValue, anchor, startingColor?.lightness)
       : undefined;
-    const swatches = Array.from({ length: numSwatches ?? intervals - 1 }, (_, index) => {
+    let swatches = Array.from({ length: numSwatches ?? intervals - 1 }, (_, index) => {
       const i = first + index;
       const level = Math.round((i * 1000) / intervals);
       if (!atLevel) return makeSwatch(level, minLightness + (intervals - i) * step, chromaValue, hue);
@@ -438,6 +536,14 @@ export function generatePalettes({
       }
       return atLevel(level);
     });
+
+    if (anchor !== undefined && spacing === "redistributed") {
+      swatches = redistributeSteps(swatches, anchor, hue, "srgb", shared);
+      swatches = redistributeSteps(swatches, anchor, hue, "p3", shared);
+      if (shared && scale === "standard") {
+        swatches = swatches.filter(s => s.level % shadeSteps.standard === 0);
+      }
+    }
 
     const label = active.map(({ type }) => type === "primary" ? "Primary" : names[type]).join(" / ");
     palettes.push({
