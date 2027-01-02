@@ -36,6 +36,19 @@
 }
 .scale [role="group"] button { min-width: 6.25rem; }
 .brandLabel { flex: 1 1 0; }
+.brandShade {
+  display: block;
+  margin: 2px 0 0 -4px;
+  padding: 1px 2px;
+  min-height: 24px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background-color: var(--subtle);
+  color: var(--ink);
+  font: 500 .8125rem Geist, system-ui, sans-serif;
+  cursor: pointer;
+}
+.brandShade:hover { border-color: var(--muted); }
 .hex {
   display: flex;
   align-items: center;

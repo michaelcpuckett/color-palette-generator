@@ -42,17 +42,24 @@ function About({ hue }: { hue: number }) {
     <div className={styles.about}>
       <p>
         Set your base color with Hue, Chroma and Lightness. Lightness starts
-        at 54%. Moving it selects the closest shade in the Primary palette
-        and adjusts the lighter and darker shades around it.
+        at 54%. Moving it adjusts the lighter and darker shades around
+        your base color.
       </p>
       <p>
         Paste a hex color or use the color picker to lock all three sliders.
         The triangle marks your brand color. Unlock to adjust it, then lock
-        again to keep the new hex. Clearing the hex resets Lightness to 54%.
+        again to keep the new hex.
+      </p>
+      <p>
+        Under Brand color, leave Auto selected for the closest match or
+        choose a Primary shade to keep your color at that number, even
+        while locked. Standard shows the nearest available shade and Fine
+        restores your exact choice. Clearing the hex restores Auto and
+        resets Lightness to 54%.
       </p>
       <p>
         Standard gives you nine shades from 100 to 900. Fine adds a shade
-        between each pair, plus 50 and 950. The generator compares your base
+        between each pair, plus 50 and 950. Auto compares your base
         color with every shade of the original Display P3 palette. It chooses
         the closest match in OKLab using both lightness and chroma. Switching
         scales can change which shade is closest.

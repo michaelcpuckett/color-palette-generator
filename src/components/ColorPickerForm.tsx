@@ -5,12 +5,14 @@ import {
   formatOffset,
   harmonyOptions,
   harmonyPresets,
+  hasCrowdedShades,
   normalizeHex,
   parseStartingColor,
   presetState,
   previewSwatch,
   rotatedHue,
   shadeSteps,
+  startingLevel,
   toggleHarmony,
   togglePreset,
 } from "@/palette";
@@ -115,7 +117,8 @@ function StartingColorField({
   options,
   onChange,
   base,
-}: PickerProps & { base: Swatch }) {
+  swatches,
+}: PickerProps & { base: Swatch; swatches: Swatch[] }) {
   const hexInput = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<string>();
   const [error, setError] = useState(false);
@@ -123,6 +126,9 @@ function StartingColorField({
   const locked = options.startingColor?.locked ?? false;
   const value = draft ?? (options.startingColor ? hex.toUpperCase() : "");
   const hasBrandColor = options.startingColor && value.trim() !== "";
+  const manual = options.brandShade !== undefined;
+  const autoLevel = manual ? startingLevel(options, options.scale) : base.level;
+  const crowded = manual && base.level !== autoLevel && hasCrowdedShades(swatches, base.level);
 
   function cancel() {
     setDraft(undefined);
@@ -163,15 +169,31 @@ function StartingColorField({
       <div className={styles.scale}>
         <div className={styles.brandLabel}>
           <label htmlFor="startingHex">Brand color</label>
-          <span className={styles.range} aria-live="polite" id="brandStatus">
-            {hasBrandColor ? (
-              <>
-                {locked ? "Locked at " : ""}Primary&nbsp;{base.level}
-              </>
-            ) : (
-              "Optional hex color"
-            )}
-          </span>
+          {hasBrandColor ? (
+            <>
+              <span hidden id="brandStatus">
+                {locked ? "Locked at " : ""}Primary {base.level}
+              </span>
+              <select
+                className={styles.brandShade}
+                aria-label="Brand shade"
+                aria-describedby="hexHint"
+                title="Choose the Primary shade for your brand color"
+                value={manual ? base.level : "auto"}
+                onChange={(e) => onChange({
+                  ...options,
+                  brandShade: e.target.value === "auto" ? undefined : Number(e.target.value),
+                })}
+              >
+                <option value="auto">Auto · {autoLevel}</option>
+                {swatches.map(({ level }) => (
+                  <option key={level} value={level}>Primary {level}</option>
+                ))}
+              </select>
+            </>
+          ) : (
+            <span className={styles.range} id="brandStatus">Optional hex color</span>
+          )}
         </div>
         <div className={styles.hex}>
           <span className={styles.picker}>
@@ -253,7 +275,12 @@ function StartingColorField({
         </div>
       </div>
       <div id="hexHint" role="status" className={styles.note}>
-        {error && "Enter a 3- or 6-digit hex color, such as #2563EB."}
+        {error ? "Enter a 3- or 6-digit hex color, such as #2563EB." : hasBrandColor && crowded ? (
+          <>
+            <Icon name="info" size={16} />
+            <span>Some shades are close together. Try Auto · {autoLevel} for more contrast between shades.</span>
+          </>
+        ) : null}
       </div>
     </div>
   );
@@ -422,7 +449,7 @@ export function ColorPickerForm({
       aria-label="Palette settings"
     >
       <div className={styles.sliders}>
-        <StartingColorField options={options} onChange={onChange} base={base} />
+        <StartingColorField options={options} onChange={onChange} base={base} swatches={primary.swatches} />
         <Slider
           name="hueAngle"
           label="Hue"

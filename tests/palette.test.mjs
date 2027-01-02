@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import Color from "colorjs.io";
 import {
-  generatePalettes, harmonyOptions, makeSwatch, paletteCss, paletteDisplayOrder,
+  generatePalettes, harmonyOptions, hasCrowdedShades, makeSwatch, paletteCss, paletteDisplayOrder,
   parseStartingColor, previewSwatch, rotatedHue, toggleHarmony,
 } from "../src/palette.ts";
 
@@ -21,6 +21,60 @@ test("starting colors accept short or long hex with an optional hash and reject 
   }
   for (const value of ["", "#", "##fff", "abcde", "#fff8", "#ffffff00", "12345g", "red", "0x123456"]) {
     assert.equal(parseStartingColor(value), undefined);
+  }
+});
+
+test("every manual shade preserves the brand, harmony lightness and exported CSS", () => {
+  const startingColor = parseStartingColor("#8ace00");
+  const options = { startingColor, hueAngle: 0, chromaValue: 0, selectedAngles: { complementary: [180] } };
+  for (const scale of ["standard", "fine"]) {
+    const step = scale === "fine" ? 50 : 100;
+    for (let brandShade = step; brandShade < 1000; brandShade += step) {
+      const palettes = generatePalettes({ ...options, scale, brandShade });
+      const [primary, opposite] = palettes;
+      assert.equal(primary.startingLevel, brandShade);
+      assert.equal(primary.baseLevel, brandShade);
+      assert.equal(opposite.startingLevel, undefined);
+      const brand = primary.swatches.find(s => s.level === brandShade);
+      assert.equal(brand.srgb.background, startingColor.hex);
+      const css = paletteCss(palettes);
+      for (const gamut of ["srgb", "p3"]) {
+        assert.ok(css.includes("--primary-" + brandShade + ": " + brand[gamut].background + ";"));
+      }
+      for (const palette of palettes) {
+        const swatch = palette.swatches.find(s => s.level === brandShade);
+        assert.ok(Math.abs(new Color(swatch.p3.background).coords[0] - startingColor.lightness) < 1e-10);
+      }
+      if (scale === "standard") {
+        const fine = generatePalettes({ ...options, scale: "fine", brandShade });
+        for (const [i, palette] of palettes.entries()) {
+          assert.deepEqual(fine[i].swatches.filter(s => s.level % 100 === 0), palette.swatches);
+        }
+      }
+    }
+  }
+  const noBrand = { hueAngle: 20, chromaValue: 0.1, lightness: 0.54 };
+  assert.deepEqual(generatePalettes({ ...noBrand, brandShade: 800 }), generatePalettes(noBrand));
+});
+
+test("compressed manual scales warn and stay ordered even at the limits of sRGB", () => {
+  for (const [hex, brandShade, warn] of [
+    ["fff", 500, true], ["000", 500, true], ["ff0", 700, true], ["140126", 150, true],
+    ["8ace00", 700, true], ["8ace00", 400, false],
+  ]) {
+    const startingColor = parseStartingColor(hex);
+    const [primary] = generatePalettes({ startingColor, brandShade, scale: "fine", hueAngle: 0, chromaValue: 0 });
+    assert.equal(hasCrowdedShades(primary.swatches, brandShade), warn, hex);
+    for (const gamut of ["srgb", "p3"]) {
+      let previous = Infinity;
+      for (const swatch of primary.swatches) {
+        const color = new Color(swatch[gamut].background);
+        const lightness = color.to("oklab").coords[0];
+        assert.ok(lightness <= previous + 1e-10);
+        assert.ok(color.contrastWCAG21(swatch[gamut].text) >= 4.5);
+        previous = lightness;
+      }
+    }
   }
 });
 

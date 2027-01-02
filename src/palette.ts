@@ -16,6 +16,7 @@ type PaletteOptions = {
   chromaValue: number;
   lightness?: number;
   startingColor?: StartingColor;
+  brandShade?: number;
   enabledHarmonyTypes?: readonly IHarmonyType[];
   selectedAngles?: HarmonySelection;
 } & (
@@ -190,6 +191,12 @@ export function startingLevel(color: BaseColor, scale: ShadeScale) {
   return startingLevels(color)[scale];
 }
 
+// Keep a Fine-only choice in the bookmark while Standard shows its nearest shade.
+export function resolveBrandShade(shade: number | undefined, scale: ShadeScale) {
+  if (shade === undefined || nearestShade(shade, "fine") !== shade) return;
+  return nearestShade(shade, scale);
+}
+
 // Interpolate each side separately so the source shade keeps its exact lightness.
 function anchoredLightness(level: number, anchor: number, lightness: number) {
   if (level === anchor) return lightness;
@@ -316,6 +323,11 @@ function perceptualRamp(gamut: Gamut, hue: number, chroma: number, anchor?: numb
       }
 
       const total = distances[distances.length - 1];
+      // A manually placed white or black can leave a whole side with no range.
+      if (total === 0) {
+        points = Array.from({ length: count + 1 }, (_, j) => from + j * step);
+        break;
+      }
       let i = 1;
       points = Array.from({ length: count + 1 }, (_, j) => {
         if (j === 0) return from;
@@ -427,9 +439,48 @@ function mean(values: number[]) {
   return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
+export function hasCrowdedShades(swatches: Swatch[], anchor: number) {
+  const colors = swatches.map(s => new Color(s.srgb.background).to("oklab"));
+  // Advisory only. Flag near-duplicates or a side with less than half the
+  // normal lightness range for its number of steps.
+  if (stepDistances(colors).some(distance => distance < 0.02)) return true;
+  const split = swatches.findIndex(s => s.level === anchor);
+  const last = colors.length - 1;
+  const base = colors[split].coords[0];
+  const minimum = (maxLightness - minLightness) * swatches[0].level / 2000;
+  return colors[0].coords[0] - base < split * minimum ||
+    base - colors[last].coords[0] < (last - split) * minimum;
+}
+
 function spacingVariation(steps: number[]) {
   const average = mean(steps);
   return Math.sqrt(mean(steps.map(step => (step - average) ** 2))) / average;
+}
+
+// Very compressed manual scales can reverse order after 8-bit rounding.
+// Work outward from the brand, nudging only the affected hex values.
+function preserveHexOrder(swatches: Swatch[], anchor: number) {
+  const center = swatches.findIndex(s => s.level === anchor);
+  const base = new Color(swatches[center].srgb.background).to("oklab").coords[0];
+  for (const direction of [-1, 1]) {
+    let previous = base;
+    for (let i = center + direction; i >= 0 && i < swatches.length; i += direction) {
+      const swatch = swatches[i];
+      const color = new Color(swatch.srgb.background);
+      let lightness = color.to("oklab").coords[0];
+      if ((lightness - previous) * direction >= 0) {
+        const limit = direction < 0 ? 1 : 0;
+        while ((lightness - previous) * direction >= 0 && color.coords.some(c => c !== limit)) {
+          for (let j = 0; j < 3; j++) {
+            color.coords[j] = Math.min(1, Math.max(0, color.coords[j] - direction / 255));
+          }
+          lightness = color.to("oklab").coords[0];
+        }
+        swatch.srgb = { background: backgroundValue(color, "srgb"), text: textColor(color) };
+      }
+      previous = lightness;
+    }
+  }
 }
 
 // Scale both sides about the fixed brand toward one mean OKLab distance.
@@ -449,6 +500,7 @@ function redistributeSteps(swatches: Swatch[], anchor: number, hue: number, gamu
   if (split === 0 || split === steps.length) return swatches;
   const target = mean(steps);
   const [baseL, baseC] = coords[center];
+  if (coords[0][0] <= baseL || coords[end][0] >= baseL) return swatches;
   // Limit each side as a whole so clipping at white or black cannot collapse
   // several neighboring shades to the same lightness.
   const lighter = Math.min(target / mean(steps.slice(0, split)), (1 - baseL) / (coords[0][0] - baseL));
@@ -482,6 +534,7 @@ export function generatePalettes({
   hueAngle,
   chromaValue,
   startingColor,
+  brandShade,
   lightness = startingColor?.lightness,
   scale = "standard",
   numSwatches,
@@ -509,11 +562,14 @@ export function generatePalettes({
   }
 
   // Explicit counts retain fixed lightness samples for the gamut comparison tool.
-  const levels = lightness !== undefined && numSwatches === undefined
+  const manual = startingColor && numSwatches === undefined ? resolveBrandShade(brandShade, scale) : undefined;
+  const levels = manual === undefined && lightness !== undefined && numSwatches === undefined
     ? startingLevels({ hueAngle, chromaValue, lightness }) : undefined;
-  const anchor = levels?.[scale];
+  const anchor = manual ?? levels?.[scale];
   // Generate and validate the shared ramp once, then select the requested levels.
-  const shared = spacing === "redistributed" && levels !== undefined && levels.standard === levels.fine;
+  const shared = spacing === "redistributed" && (manual !== undefined
+    ? manual % shadeSteps.standard === 0
+    : levels !== undefined && levels.standard === levels.fine);
   const intervals = numSwatches === undefined ? 1000 / shadeSteps[shared ? "fine" : scale] : numSwatches - 1;
   const first = numSwatches === undefined ? 1 : 0;
   const step = (maxLightness - minLightness) / intervals;
@@ -555,9 +611,10 @@ export function generatePalettes({
     if (anchor !== undefined && spacing === "redistributed") {
       swatches = redistributeSteps(swatches, anchor, hue, "srgb", shared);
       swatches = redistributeSteps(swatches, anchor, hue, "p3", shared);
-      if (shared && scale === "standard") {
-        swatches = swatches.filter(s => s.level % shadeSteps.standard === 0);
-      }
+    }
+    if (manual !== undefined) preserveHexOrder(swatches, manual);
+    if (shared && scale === "standard") {
+      swatches = swatches.filter(s => s.level % shadeSteps.standard === 0);
     }
 
     const label = active.map(({ type }) => type === "primary" ? "Primary" : names[type]).join(" / ");
